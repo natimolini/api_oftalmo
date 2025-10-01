@@ -1,0 +1,1792 @@
+import json
+from fastapi import FastAPI, Request, HTTPException, Form, Depends, Query, Body
+from fastapi.templating import Jinja2Templates
+from fastapi.responses import RedirectResponse, JSONResponse, HTMLResponse, StreamingResponse
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from starlette.middleware.sessions import SessionMiddleware
+from fastapi.staticfiles import StaticFiles
+from datetime import datetime
+from typing import Optional, List
+import pdfkit
+import locale
+import time
+import logging
+from io import BytesIO
+
+# Imports específicos do projeto
+from app.oracledb.get_dados.get_agenda import oraconn
+from app.oracledb.get_dados.get_summary import PatientSummary
+from app.oracledb.get_dados import (
+    get_exams, get_medico, get_agenda, get_prontuario, get_status_consulta, 
+    get_ultima_refracao, get_dt_consultas_anteriores, get_summary, get_evolucao, 
+    get_diagnostico, get_cirurgia, get_lentes_contato, get_lentes, get_refracao,
+    get_anamnese, get_acuidade_visual, get_pressao, get_conduta, 
+    get_estatisticas, get_fim_consulta
+)
+from app.oracledb.get_dados.get_prontuario import get_consultas_antigas as get_consultas_antigas_prontuario, get_consultas_por_paciente
+from app.oracledb.get_dados.get_prontuario import get_consultas_antigas_alergia
+
+from app.oracledb.insert_update_dados import receita
+from app.templates_impressao import impressao_dados_evolucao, impressao_dados_resumo
+from app.oracledb.insert_update_dados import (
+    anamnese, refracao, oculos, acuidade_visual, 
+    pressao, diagnostico, conduta, receita, consulta
+)
+from app.auth import authenticate_user, get_db_connection
+from app.oracledb.insert_update_dados import cirurgia
+
+
+logging.basicConfig(level=logging.DEBUG, format="%(asctime)s - %(levelname)s - %(message)s")
+logger = logging.getLogger(__name__)
+
+locale.setlocale(locale.LC_ALL, 'pt_BR.UTF-8')
+
+app = FastAPI()
+
+templates = Jinja2Templates(directory="app/templates")
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
+
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "192.168.0.23"])
+app.add_middleware(SessionMiddleware, secret_key="chave_secreta")
+
+@app.get("/login")
+async def login_page(request: Request):
+    return templates.TemplateResponse("login.html", {"request": request})
+
+@app.get("/")
+async def root():
+    return RedirectResponse(url="/login")
+
+@app.post("/login")
+async def login(
+    request: Request,
+    username: str = Form(...),
+    password: str = Form(...),
+):
+    user = await authenticate_user(username, password)
+    if not user:
+        return JSONResponse(
+            content={"status": "error", "message": "Credenciais inválidas. Tente novamente."},
+            status_code=400,
+        )
+    
+    request.session["cd_pessoa_fisica"] = user["cd_pessoa_fisica"]
+    request.session["cd_tipo_usuario"] = user["cd_tipo_usuario"]
+    request.session["nm_usuario"] = user["usuario"]
+
+    nm_guerra = get_medico.get_nm_guerra(user["cd_pessoa_fisica"])
+    request.session["nm_guerra"] = nm_guerra
+
+    return RedirectResponse("/agenda", status_code=302)
+
+@app.get("/agenda")
+async def agenda(request: Request):
+    cd_pessoa_fisica = request.session.get("cd_pessoa_fisica")
+    cd_tipo_usuario = request.session.get("cd_tipo_usuario")
+    nm_guerra = request.session.get("nm_guerra")
+
+    if not cd_pessoa_fisica or not cd_tipo_usuario:
+        return RedirectResponse("/login", status_code=302)
+
+    data_agenda = get_agenda.get_dados_agenda(cd_pessoa_fisica, datetime.now().strftime("%Y-%m-%d"))
+    ds_aviso = get_agenda.get_aviso(cd_pessoa_fisica)
+
+    return templates.TemplateResponse("agenda.html", {
+        "request": request,
+        "cd_pessoa_fisica": cd_pessoa_fisica,
+        "cd_tipo_usuario": cd_tipo_usuario,
+        "nm_guerra": nm_guerra,
+        "data_agenda": data_agenda,
+        "ds_aviso": ds_aviso
+    })
+
+@app.get("/get_agenda_data")
+async def get_agenda_data_route(request: Request, data: str = Query(None)):
+    cd_pessoa_fisica = request.session.get("cd_pessoa_fisica")
+    if not cd_pessoa_fisica:
+        return JSONResponse(content={"error": "Usuário não autenticado"}, status_code=401)
+
+    if not data:
+        data = datetime.now().strftime("%Y-%m-%d")
+
+    resultados = get_agenda.get_dados_agenda(cd_pessoa_fisica, data)
+
+    total_agendamentos = sum(1 for item in resultados if item[2] != "Livre")
+    total_atendidos = sum(1 for item in resultados if item[2].strip() == "Atendido" or item[2].strip() == "Executada")
+
+    return JSONResponse(content={
+        "data": resultados,
+        "total_agendamentos": total_agendamentos,
+        "total_atendidos": total_atendidos
+    })
+
+#TODO SEPARAR A QUERY DE ACORDO COM ORGANIZAÇÃO DO COD
+@app.get("/buscar_paciente")
+async def buscar_paciente(search_term: str = Query(None)):
+    if not search_term:
+        return JSONResponse(content=[], status_code=200)
+    
+    query = """
+    SELECT * FROM (
+        SELECT DISTINCT
+            pf.cd_pessoa_fisica,
+            pf.nm_pessoa_fisica,
+            ap.nr_atendimento,
+            c.ds_convenio
+        FROM pessoa_fisica pf
+        INNER JOIN atendimento_paciente ap ON ap.cd_pessoa_fisica = pf.cd_pessoa_fisica
+        INNER JOIN agenda_consulta ac ON ac.nr_atendimento = ap.nr_atendimento
+        INNER JOIN agenda a ON a.cd_agenda = ac.cd_agenda
+        LEFT JOIN convenio c ON c.cd_convenio = ac.cd_convenio
+        WHERE UPPER(pf.nm_pessoa_fisica) LIKE UPPER(:search_term || '%')
+        AND ap.nr_atendimento IS NOT NULL
+        AND a.cd_especialidade = 18
+        AND ac.nr_seq_oftalmo IS NOT NULL
+        ORDER BY pf.nm_pessoa_fisica
+    ) WHERE ROWNUM <= 15
+    """
+
+    results = oraconn.execute_select(query, {'search_term': search_term})
+    return JSONResponse(content=results)
+
+
+#TODO SEPARAR A QUERY DE ACORDO COM ORGANIZAÇÃO DO COD
+@app.get("/api/queixas-principais")
+async def get_queixas_principais(search: str = ""):
+    try:
+        conn = await get_db_connection()
+        
+        query = """
+            SELECT cd_queixa_principal, ds_queixa_principal 
+            FROM queixa_principal 
+            WHERE ds_queixa_principal ILIKE $1
+            ORDER BY ds_queixa_principal
+        """
+        
+        results = await conn.fetch(query, f'%{search}%')
+        await conn.close()
+        
+        return [dict(row) for row in results]
+    except Exception as e:
+        logger.error(f"Erro ao buscar queixas principais: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Erro ao buscar queixas principais: {str(e)}")
+
+@app.get("/api/observacao-oculos")
+async def get_observacao_oculos(search: str = ""):
+    try:
+        conn = await get_db_connection()
+        
+        query = """
+            SELECT cd_observacao, ds_observacao 
+            FROM oculos_observacao 
+            WHERE ds_observacao ILIKE $1
+            ORDER BY ds_observacao
+        """
+        
+        results = await conn.fetch(query, f'%{search}%')
+        await conn.close()
+        
+        return [dict(row) for row in results]
+    except Exception as e:
+        logger.error(f"Erro ao buscar observações de óculos: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/acuidade-templates")
+async def get_acuidade_templates(search: str = ""):
+    try:
+        conn = await get_db_connection()
+        
+        query = """
+            SELECT cd_acuidade_visual, ds_acuidade_visual 
+            FROM av_od_oe 
+            WHERE ds_acuidade_visual ILIKE $1
+            ORDER BY ds_acuidade_visual
+        """
+        
+        results = await conn.fetch(query, f'%{search}%')
+        await conn.close()
+        
+        return [dict(row) for row in results]
+    except Exception as e:
+        logger.error(f"Erro ao buscar templates de acuidade: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/diagnostico-templates")
+async def get_diagnostico_templates(search: str = ""):
+    query = """
+        SELECT cd_diagnosticos, ds_diagnosticos
+        FROM diagnosticos 
+        WHERE ds_diagnosticos ILIKE $1
+        ORDER BY ds_diagnosticos
+    """
+    try:
+        conn = await get_db_connection()
+        
+        results = await conn.fetch(query, f'%{search}%')
+        await conn.close()
+        return [dict(row) for row in results]
+    except Exception as e:
+        logger.error(f"Erro ao buscar diagnósticos: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+#TODO SEPARAR A QUERY DE ACORDO COM ORGANIZAÇÃO DO COD
+@app.get("/api/cirurgias-templates")
+async def get_cirurgias_templates(search: str = ""):
+    try:
+        conn = await get_db_connection()
+        query = """
+            SELECT cd_cirurgia, ds_cirurgia
+            FROM cirurgia
+            WHERE ds_cirurgia ILIKE $1
+            ORDER BY ds_cirurgia
+        """
+        results = await conn.fetch(query, f'%{search}%')
+        await conn.close()
+        return [dict(row) for row in results]
+    except Exception as e:
+
+        raise HTTPException(status_code=500, detail=str(e))
+    
+
+#TODO SEPARAR A QUERY DE ACORDO COM ORGANIZAÇÃO DO COD
+@app.get("/api/search-packages")
+async def search_packages(term: str = Query(..., min_length=3)):
+    try:
+        conn = await get_db_connection()
+        query = """
+            SELECT cd_pacote, ds_pacote 
+            FROM pacotes 
+            WHERE cd_pacote IN ('116', '117', '119', '108', '106', '101') AND UPPER(cd_pacote) LIKE UPPER($1) 
+            OR UPPER(ds_pacote) LIKE UPPER($1)
+        """
+        results = await conn.fetch(query, f'%{term}%')
+        await conn.close()
+        return [dict(row) for row in results]
+    except Exception as e:
+        logger.error(f"Error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+    
+    
+#TODO SEPARAR A QUERY DE ACORDO COM ORGANIZAÇÃO DO COD
+@app.get("/api/package-exams/{package_code}")
+async def get_package_exams(package_code: str):
+    try:
+        conn = await get_db_connection()
+        query = """
+            SELECT e.cd_exame, e.ds_exame
+            FROM pacotes_exames pe
+            JOIN exames e ON pe.cd_exame = e.cd_exame 
+            WHERE pe.cd_pacote = $1
+        """
+        results = await conn.fetch(query, package_code)
+        await conn.close()
+        return results
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+#TODO SEPARAR A QUERY DE ACORDO COM ORGANIZAÇÃO DO COD
+@app.get("/api/list-exams")
+async def list_exams():
+    try:
+        conn = await get_db_connection()
+        query = """
+            SELECT cd_exame, ds_exame 
+            FROM exames 
+            ORDER BY ds_exame
+        """
+        results = await conn.fetch(query)
+        await conn.close()
+        return [dict(row) for row in results]
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    
+
+#TODO SEPARAR A QUERY DE ACORDO COM ORGANIZAÇÃO DO COD
+@app.post("/transfer-exams")
+async def transfer_exams(request: Request, exams: List[dict] = Body(...)):
+    try:
+        cd_medico = request.session.get("cd_pessoa_fisica")
+        nm_usuario = request.session.get("nm_usuario")
+        
+        formatted_exams = "\n".join([
+            f"{exam['examCode']} - {exam['examName']} ({exam['quantity']}x)" 
+            for exam in exams
+        ])
+        
+        return JSONResponse(
+            content={
+                "status": "success",
+                "message": "Exames transferidos com sucesso!",
+                "formatted_exams": formatted_exams
+            },
+            status_code=200
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500, 
+            detail=f"Erro ao transferir exames: {str(e)}"
+        )
+
+#TODO SEPARAR A QUERY DE ACORDO COM ORGANIZAÇÃO DO COD
+@app.get("/api/search-medications")
+async def search_medications(term: str = Query(..., min_length=3)):
+    try:
+        conn = await get_db_connection()
+        query = """
+            SELECT 
+                cd_medicamento, 
+                ds_medicamento, 
+                ds_posologia
+            FROM 
+                receituario 
+            WHERE 
+                UPPER(ds_medicamento) LIKE UPPER($1) 
+                OR UPPER(ds_posologia) LIKE UPPER($1)
+            ORDER BY 
+                ds_medicamento
+        """
+        results = await conn.fetch(query, f'%{term}%')
+        await conn.close()
+        return [dict(row) for row in results]
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    
+
+#TODO SEPARAR A QUERY DE ACORDO COM ORGANIZAÇÃO DO COD
+@app.get("/api/medications")
+async def get_all_medications():
+    try:
+        conn = await get_db_connection()
+        query = """
+            SELECT 
+                r.cd_medicamento, 
+                r.ds_medicamento, 
+                r.ds_posologia,
+                t.ds_uso_medicamento 
+            FROM 
+                receituario r
+            LEFT JOIN 
+                tipo_uso_medicamento t ON t.cd_uso_medicamento = r.cd_uso_medicamento
+            ORDER BY 
+                r.ds_medicamento;
+        """
+        results = await conn.fetch(query)
+        await conn.close()
+        return [dict(row) for row in results]
+    except Exception as e:
+        logger.error(f"Error fetching medications: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/all-packages")
+async def get_all_packages():
+    try:
+        conn = await get_db_connection()
+        query = """
+            SELECT cd_pacote, ds_pacote 
+            FROM pacotes 
+            ORDER BY ds_pacote
+        """
+        results = await conn.fetch(query)
+        await conn.close()
+        return [dict(row) for row in results]
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    
+
+@app.get("/api/diagnosticos/{nr_atendimento}")
+async def get_diagnosticos(nr_atendimento: int):
+    try:
+        ds_diagnosticos = get_diagnostico.get_all_ds_diagnostico(nr_atendimento)
+        return JSONResponse(content={"ds_diagnosticos": ds_diagnosticos})
+    except Exception as e:
+        return JSONResponse(content={"error": str(e)}, status_code=500)
+
+
+@app.get("/prontuario/{nr_atendimento}/resumo")
+async def exibir_resumo(
+    request: Request,
+    nr_atendimento: int,
+    cd_pessoa_fisica: str = Query(..., description="CD_PESSOA_FISICA do paciente")
+):
+    cd_medico = request.session.get("cd_pessoa_fisica")
+    
+    if not cd_medico:
+        return RedirectResponse("/login", status_code=302)
+
+    if not cd_pessoa_fisica:
+        return JSONResponse(content={"error": "cd_pessoa_fisica não fornecido"}, status_code=400)
+
+    dados_paciente = get_prontuario.get_dados_paciente(nr_atendimento)
+    if not dados_paciente:
+        return JSONResponse(content={"error": "Dados do paciente não encontrados"}, status_code=404)
+
+    nm_paciente, idade_paciente, profissao, convenio, ultima_consulta, sexo, nr_sequencia_ultima_consulta, cpf, nascimento, cd_pessoa_fisica = dados_paciente
+
+    summary = PatientSummary()
+    consultations = summary.get_consultation_history(cd_pessoa_fisica)
+
+    return templates.TemplateResponse("resumo.html", {
+        "request": request,
+        "cd_medico": cd_medico,
+        "nr_atendimento": nr_atendimento,
+        "nm_paciente": nm_paciente,
+        "idade_paciente": idade_paciente,
+        "sexo": sexo,
+        "cpf": cpf,
+        "nascimento":nascimento,
+        "profissao": profissao,
+        "convenio": convenio,
+        "consultations": consultations,
+        "section": "resumo" 
+    })
+
+
+@app.get("/api/evolucao/{nr_atendimento}")
+async def get_evolucao_data_route(request: Request, nr_atendimento: int):
+    # Check if user is authenticated
+    cd_medico = request.session.get("cd_pessoa_fisica")
+    if not cd_medico:
+        return JSONResponse(
+            content={"error": "Usuário não autenticado"},
+            status_code=401
+        )
+
+    try:
+        # Get evolution data for this appointment
+        evolucao_data = get_evolucao.get_evolucao_data(nr_atendimento)
+        
+        if not evolucao_data:
+            return JSONResponse(
+                content={"error": "Dados não encontrados"},
+                status_code=404
+            )
+
+        # Return the data as JSON
+        return JSONResponse(content=evolucao_data)
+
+    except Exception as e:
+        logger.error(f"Error fetching evolution data: {str(e)}")
+        return JSONResponse(
+            content={"error": "Erro ao buscar dados da evolução"},
+            status_code=500
+        )
+
+@app.get('/prontuario/{nr_atendimento}', response_class=HTMLResponse)
+async def exibir_prontuario(nr_atendimento: int, request: Request):
+    cd_medico = request.session.get("cd_pessoa_fisica")
+    nm_guerra = request.session.get("nm_guerra")
+    nm_usuario = request.session.get("nm_usuario")
+    cd_pessoa_fisica = request.query_params.get('cd_pessoa_fisica')
+    data_agenda = request.query_params.get('data_agenda')
+
+    formatted_date = ""
+    if data_agenda:
+        try:
+            from datetime import datetime
+            date_obj = datetime.strptime(data_agenda, "%Y-%m-%d")
+            formatted_date = date_obj.strftime("%d/%m/%Y")
+        except:
+            formatted_date = ""
+
+    if not cd_medico:
+        return RedirectResponse("/login", status_code=302)
+    
+    if not cd_pessoa_fisica:
+        return JSONResponse(content={"message": "cd_pessoa_fisica não fornecido"}, status_code=400)
+    
+    nr_seq_consulta = get_prontuario.get_dados_paciente(nr_atendimento)
+    if not nr_seq_consulta:
+        return JSONResponse(content={"message": "A recepção deve gerar OFTALMOLOGIA para esse horário"}, status_code=404)
+
+    dados_paciente = get_prontuario.get_dados_paciente(nr_atendimento)
+    if not dados_paciente:
+        return JSONResponse(content={"message": "Dados do paciente não encontrados"}, status_code=404)
+    
+    nm_paciente, idade_paciente, profissao, convenio, ultima_consulta, sexo, nr_sequencia_ultima_consulta, cpf, nascimento, cd_pessoa_fisica = dados_paciente
+    
+    dt_fim_consulta = get_fim_consulta.get_dt_fim_consulta(nr_atendimento)
+    fim_consulta = dt_fim_consulta.strftime("%d/%m/%Y %H:%M") if dt_fim_consulta else None
+
+    section = "oculos"
+
+    return templates.TemplateResponse("prontuario.html", {
+        "request": request,
+        "cd_medico": cd_medico,
+        "nm_guerra": nm_guerra,
+        "data_agenda": formatted_date,
+        "nm_usuario": nm_usuario,
+        "cd_pessoa_fisica": cd_pessoa_fisica,
+        "nr_seq_consulta": nr_seq_consulta,
+        "nr_atendimento": nr_atendimento,
+        "nm_paciente": nm_paciente,
+        "idade_paciente": idade_paciente,
+        "profissao": profissao,
+        "convenio": convenio,
+        "sexo": sexo,
+        "cpf": cpf,
+        "nascimento": nascimento,
+        "section": section,
+        "fim_consulta": fim_consulta,
+        "loading_secondary_data": True  # Nova flag para indicar carregamento assíncrono
+    })
+
+
+@app.get("/api/prontuario/dados-secundarios/{nr_atendimento}")
+async def carregar_dados_secundarios(request: Request, nr_atendimento: int):
+    try:
+        cd_medico = request.session.get("cd_pessoa_fisica")
+        cd_pessoa_fisica = request.query_params.get('cd_pessoa_fisica')
+        
+        if not cd_medico or not cd_pessoa_fisica:
+            return JSONResponse(
+                content={"error": "Dados da sessão não encontrados"},
+                status_code=401
+            )
+        
+        # Carregar dados não essenciais de forma assíncrona
+        resultados = get_dt_consultas_anteriores.get_dt_ultimas_consultas(cd_medico, cd_pessoa_fisica)
+        dt_consultas_anteriores = [
+            dt.strftime("%d/%m/%Y") for dt in [row[0] for row in resultados] if isinstance(dt, datetime)
+        ]
+        nr_atendimento_consultas_anteriores = [row[1] for row in resultados]
+        cd_pessoa_fisica_consulta = [row[2] for row in resultados]
+        
+        # Dados da evolução
+        refracao = get_ultima_refracao.get_ultima_refracao(nr_atendimento)
+        ds_anamnese = get_anamnese.get_ds_anamnese(nr_atendimento)
+        ds_acuidade_visual = get_acuidade_visual.get_ds_acuidade_visual(nr_atendimento)
+        ds_pressao = get_pressao.get_ds_pressao(nr_atendimento)
+        ds_diagnostico = get_diagnostico.get_ds_diagnostico(nr_atendimento)
+        ds_conduta = get_conduta.get_ds_conduta(nr_atendimento)
+        ds_exames = get_exams.get_ds_exames(nr_atendimento)
+        cirurgia = get_cirurgia.get_cirurgia(nr_atendimento)
+        ds_oculos = get_refracao.get_ds_oculos(nr_atendimento)
+        ds_lentes = get_lentes.get_ds_lentes(nr_atendimento)
+        
+        # Formatar dados de refração
+        refraction_data = {}
+        if refracao:
+            (vl_od_pl_ard_esf, vl_od_pl_ard_cil, vl_od_pl_ard_eixo,
+             vl_oe_pl_ard_esf, vl_oe_pl_ard_cil, vl_oe_pl_ard_eixo,
+             vl_adicao, ds_observacao) = refracao
+            
+            refraction_data = {
+                'vl_od_pl_ard_esf': vl_od_pl_ard_esf,
+                'vl_od_pl_ard_cil': vl_od_pl_ard_cil,
+                'vl_od_pl_ard_eixo': vl_od_pl_ard_eixo,
+                'vl_oe_pl_ard_esf': vl_oe_pl_ard_esf, 
+                'vl_oe_pl_ard_cil': vl_oe_pl_ard_cil,
+                'vl_oe_pl_ard_eixo': vl_oe_pl_ard_eixo,
+                'vl_adicao': vl_adicao,
+                'ds_observacao': ds_observacao
+            }
+        
+        # Preparar dados de consultas anteriores
+        consultas_anteriores = []
+        for i in range(len(dt_consultas_anteriores)):
+            consultas_anteriores.append({
+                "data": dt_consultas_anteriores[i],
+                "nr_atendimento": nr_atendimento_consultas_anteriores[i],
+                "cd_pessoa_fisica": cd_pessoa_fisica_consulta[i]
+            })
+        
+        # Retornar todos os dados secundários
+        dados = {
+            "consultas_anteriores": consultas_anteriores,
+            "refracao": refraction_data,
+            "ds_anamnese": ds_anamnese,
+            "ds_acuidade_visual": ds_acuidade_visual,
+            "ds_pressao": ds_pressao,
+            "ds_diagnostico": ds_diagnostico,
+            "ds_conduta": ds_conduta,
+            "ds_exames": ds_exames,
+            "cirurgia": cirurgia,
+            "ds_oculos": ds_oculos,
+            "ds_lentes_contato": ds_lentes
+        }
+        return JSONResponse(content=dados)
+        
+    except Exception as e:
+        logger.error(f"Erro ao carregar dados secundários: {str(e)}")
+        return JSONResponse(
+            content={"error": f"Erro ao carregar dados: {str(e)}"},
+            status_code=500
+        )
+
+
+
+@app.get("/prontuario/{nr_atendimento}/oculos", response_class=HTMLResponse)
+async def exibir_receituario(nr_atendimento: int, request: Request):
+    cd_medico = request.session.get("cd_pessoa_fisica")
+    
+    if not cd_medico:
+        return RedirectResponse("/login", status_code=302)
+    
+    refracao = get_ultima_refracao.get_ultima_refracao(nr_atendimento)
+
+    if refracao:
+        (vl_od_pl_ard_esf, vl_od_pl_ard_cil, vl_od_pl_ard_eixo,
+         vl_oe_pl_ard_esf, vl_oe_pl_ard_cil, vl_oe_pl_ard_eixo,
+         vl_adicao, ds_observacao) = refracao
+    else:
+        vl_od_pl_ard_esf = vl_od_pl_ard_cil = vl_od_pl_ard_eixo = ""
+        vl_oe_pl_ard_esf = vl_oe_pl_ard_cil = vl_oe_pl_ard_eixo = ""
+        vl_adicao = ""
+        ds_observacao = ""
+
+    return templates.TemplateResponse("oculos.html", {
+        "request": request,
+        "cd_medico": cd_medico,
+        "nr_atendimento": nr_atendimento,
+        'vl_od_pl_ard_esf': vl_od_pl_ard_esf, 
+        'vl_od_pl_ard_cil': vl_od_pl_ard_cil,
+        'vl_od_pl_ard_eixo': vl_od_pl_ard_eixo, 
+        'vl_oe_pl_ard_esf': vl_oe_pl_ard_esf, 
+        'vl_oe_pl_ard_cil': vl_oe_pl_ard_cil,
+        'vl_oe_pl_ard_eixo': vl_oe_pl_ard_eixo,
+        'vl_adicao': vl_adicao, 
+        'ds_observacao': ds_observacao,
+    })
+
+@app.get("/prontuario/{nr_atendimento}/receituario", response_class=HTMLResponse)
+async def exibir_receituario(nr_atendimento: int, request: Request):
+    cd_medico = request.session.get("cd_pessoa_fisica")
+    
+    if not cd_medico:
+        return RedirectResponse("/login", status_code=302)
+
+    return templates.TemplateResponse("receituario.html", {
+        "request": request,
+        "cd_medico": cd_medico,
+        "nr_atendimento": nr_atendimento,
+    })
+
+@app.get("/prontuario/{nr_atendimento}/exames", response_class=HTMLResponse)
+async def exibir_exames(nr_atendimento: int, request: Request):
+    cd_medico = request.session.get("cd_pessoa_fisica")
+    
+    if not cd_medico:
+        return RedirectResponse("/login", status_code=302)
+
+    #exames = get_prontuario.get_exames_do_paciente(nr_atendimento)
+
+    return templates.TemplateResponse("exames.html", {
+        "request": request,
+        "cd_medico": cd_medico,
+        "nr_atendimento": nr_atendimento
+        #"exames": exames
+    })
+
+@app.get("/prontuario/{nr_atendimento}/resumo", response_class=HTMLResponse)
+async def exibir_exames(nr_atendimento: int, request: Request):
+    cd_medico = request.session.get("cd_pessoa_fisica")
+    
+    if not cd_medico:
+        return RedirectResponse("/login", status_code=302)
+
+    #exames = get_prontuario.get_exames_do_paciente(nr_atendimento)  # Aqui você pode incluir a lógica para buscar os exames
+
+    return templates.TemplateResponse("resumo.html", {
+        "request": request,
+        "cd_medico": cd_medico,
+        "nr_atendimento": nr_atendimento
+        #"exames": exames
+    })
+
+
+@app.post("/salvar_rascunho_prontuario/{nr_atendimento}")
+async def salvar_rascunho_prontuario(
+    request: Request,
+    nr_atendimento: int,
+
+    # Anamnese
+    ds_anamnese: str = Form(None),
+
+    # Refração
+    ds_refracao: str = Form(None),
+    tipo_refracao: str = Form(None),
+    ds_observacao_refracao: str = Form(None),
+        # Dinâmica
+        vl_od_pl_ard_esf: str = Form(None),
+        vl_od_pl_ard_cil: str = Form(None),
+        vl_od_pl_ard_eixo: str = Form(None),
+        vl_oe_pl_ard_esf: str = Form(None),
+        vl_oe_pl_ard_cil: str = Form(None),
+        vl_oe_pl_ard_eixo: str = Form(None),
+        vl_adicao: str = Form(None),
+        # Estática
+        vl_od_pl_are_esf: str = Form(None),
+        vl_od_pl_are_cil: str = Form(None),
+        vl_od_pl_are_eixo: str = Form(None),
+        vl_oe_pl_are_esf: str = Form(None),
+        vl_oe_pl_are_cil: str = Form(None),
+        vl_oe_pl_are_eixo: str = Form(None),
+
+    # Acuidade Visual
+    ds_acuidade: str = Form(None),
+
+    # Tonometria
+    ds_tonometria: str = Form(None),
+
+    # Diagnostico
+    ds_diagnostico: str = Form(None),
+
+    # Conduta
+    ds_conduta: str = Form(None),
+
+    # Receita
+    ds_receita: str = Form(None),
+
+    # Exames
+    ds_exames: str = Form(None),
+
+    #Lentes de Contato
+    ds_lentes_contato: str = (Form(None)),
+
+    #INFO EXAMES SEPARADAS
+    codigosExame: List[str] = Form([]),
+    nomesExame: List[str] = Form([]),
+    qtdExame:List[str] = Form([]),
+
+    # Cirurgias
+    ds_cirurgias: str = Form(None),  # <-- Adicione aqui
+):
+
+    dt_consulta = get_status_consulta.get_dt_consulta(nr_atendimento)
+    if not dt_consulta:
+        get_status_consulta.update_status_em_consulta(nr_atendimento)
+
+    # Dados do médico e usuário
+    cd_medico = request.session.get("cd_pessoa_fisica")
+    nm_usuario = request.session.get("nm_usuario")
+
+    if not cd_medico:
+        return RedirectResponse("/login", status_code=302)
+
+    def converter_valor(valor: str):
+        try:
+            if valor:
+                return float(valor.replace(',', '.'))
+            return None
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=f"Erro na conversão do valor: {valor}. Detalhes: {str(e)}")
+
+    consulta_finalizada = get_status_consulta.get_status_consulta(nr_atendimento)
+
+    if consulta_finalizada:
+        return JSONResponse(
+            content={
+                "status": "error",
+                "mensagem": "Ação não autorizada: não é permitido adicionar rascunho em consulta já liberada."
+            },
+            status_code=400
+        )
+
+    # Anamnese
+    try:
+        if ds_anamnese:
+            select_nr_seq_anamnese = anamnese.select_nr_seq_anamnese(nr_atendimento)
+            
+            if select_nr_seq_anamnese:
+                nr_seq_anamnese = select_nr_seq_anamnese[0][0]
+                anamnese.update_anamnese(nr_seq_anamnese, ds_anamnese, nm_usuario)
+            else:
+                anamnese.insert_anamnese(cd_medico, nr_atendimento, ds_anamnese, nm_usuario)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao salvar os dados de anamnese: {str(e)}")
+
+    # Refração
+    try:
+        if ds_refracao:
+            select_nr_seq_refracao = refracao.select_nr_seq_refracao(nr_atendimento)
+            ds_oculos = None
+
+            if select_nr_seq_refracao:
+                nr_seq_refracao = select_nr_seq_refracao[0][0]
+                if tipo_refracao == 'dinamica':
+                    vl_od_pl_ard_esf = converter_valor(vl_od_pl_ard_esf)
+                    vl_od_pl_ard_cil = converter_valor(vl_od_pl_ard_cil)
+                    vl_oe_pl_ard_esf = converter_valor(vl_oe_pl_ard_esf)
+                    vl_oe_pl_ard_cil = converter_valor(vl_oe_pl_ard_cil)
+                    vl_adicao = converter_valor(vl_adicao)
+                    
+                    refracao.update_refracao(
+                        nr_seq_refracao=nr_seq_refracao,
+                        cd_medico=cd_medico,
+                        nr_atendimento=nr_atendimento,
+                        tipo_refracao='dinamica',
+                        vl_od_pl_ard_esf=vl_od_pl_ard_esf,
+                        vl_od_pl_ard_cil=vl_od_pl_ard_cil,
+                        vl_od_pl_ard_eixo=vl_od_pl_ard_eixo,
+                        vl_oe_pl_ard_esf=vl_oe_pl_ard_esf,
+                        vl_oe_pl_ard_cil=vl_oe_pl_ard_cil,
+                        vl_oe_pl_ard_eixo=vl_oe_pl_ard_eixo,
+                        vl_adicao=vl_adicao,
+                        ds_observacao=ds_observacao_refracao,
+                        nm_usuario=nm_usuario
+                    )
+
+                    if any([vl_od_pl_ard_esf, vl_od_pl_ard_cil, vl_od_pl_ard_eixo, vl_oe_pl_ard_esf, vl_oe_pl_ard_cil, vl_oe_pl_ard_eixo, vl_adicao, ds_observacao_refracao]):
+                        ds_oculos = (
+                            "Óculos: "
+                            + (locale.format_string('OD: %+0.2f', vl_od_pl_ard_esf) if vl_od_pl_ard_esf else '')
+                            + (locale.format_string(' / %+0.2f x', vl_od_pl_ard_cil) if vl_od_pl_ard_cil else '')
+                            + (f' {vl_od_pl_ard_eixo}°' if vl_od_pl_ard_eixo else '')
+                            + (locale.format_string(' OE: %+0.2f', vl_oe_pl_ard_esf) if vl_oe_pl_ard_esf else '')
+                            + (locale.format_string(' / %+0.2f x', vl_oe_pl_ard_cil) if vl_oe_pl_ard_cil else '')
+                            + (f' {vl_oe_pl_ard_eixo}°' if vl_oe_pl_ard_eixo else '')
+                            + (locale.format_string(' A=%+0.2f', vl_adicao) if vl_adicao else '')
+                            + ("\nOBS: " + ds_observacao_refracao if ds_observacao_refracao else '')
+                        )
+
+                elif tipo_refracao == 'estatica':
+                    vl_od_pl_are_esf = converter_valor(vl_od_pl_are_esf)
+                    vl_od_pl_are_cil = converter_valor(vl_od_pl_are_cil)
+                    vl_oe_pl_are_esf = converter_valor(vl_oe_pl_are_esf)
+                    vl_oe_pl_are_cil = converter_valor(vl_oe_pl_are_cil)
+                    
+                    refracao.update_refracao(
+                        nr_seq_refracao=nr_seq_refracao,
+                        cd_medico=cd_medico,
+                        nr_atendimento=nr_atendimento,
+                        tipo_refracao='estatica',
+                        vl_od_pl_are_esf=vl_od_pl_are_esf,
+                        vl_od_pl_are_cil=vl_od_pl_are_cil,
+                        vl_od_pl_are_eixo=vl_od_pl_are_eixo,
+                        vl_oe_pl_are_esf=vl_oe_pl_are_esf,
+                        vl_oe_pl_are_cil=vl_oe_pl_are_cil,
+                        vl_oe_pl_are_eixo=vl_oe_pl_are_eixo,
+                        ds_observacao=ds_observacao_refracao,
+                        nm_usuario=nm_usuario
+                    )
+
+                    if any([vl_od_pl_are_esf, vl_od_pl_are_cil, vl_od_pl_are_eixo, vl_oe_pl_are_esf, vl_oe_pl_are_cil, vl_oe_pl_are_eixo, ds_observacao_refracao]):
+                        ds_oculos = (
+                            "Óculos: "
+                            + (locale.format_string('OD: %+0.2f', vl_od_pl_are_esf) if vl_od_pl_are_esf else '')
+                            + (locale.format_string(' / %+0.2f x', vl_od_pl_are_cil) if vl_od_pl_are_cil else '')
+                            + (f' {vl_od_pl_are_eixo}°' if vl_od_pl_are_eixo else '')
+                            + (locale.format_string(' OE: %+0.2f', vl_oe_pl_are_esf) if vl_oe_pl_are_esf else '')
+                            + (locale.format_string(' / %+0.2f x', vl_oe_pl_are_cil) if vl_oe_pl_are_cil else '')
+                            + (f' {vl_oe_pl_are_eixo}°' if vl_oe_pl_are_eixo else '')
+                            + ("\nOBS: " + ds_observacao_refracao if ds_observacao_refracao else '')
+                        )
+
+                else:
+                    raise HTTPException(status_code=400, detail="Tipo de refração inválido")
+                
+                request.session[f"ds_oculos_{nr_atendimento}"] = ds_oculos
+                oculos_result = oculos.select_nr_seq_oculos(nr_atendimento)
+                if oculos_result:
+                    nr_seq_oculos = oculos_result[0][0]
+                    oculos.update_oculos(nr_seq_oculos, ds_oculos, nm_usuario)
+                else:
+                    oculos.insert_oculos(cd_medico, nr_atendimento, nm_usuario, ds_oculos)
+
+            else:
+                if tipo_refracao == 'dinamica':
+                    vl_od_pl_ard_esf = converter_valor(vl_od_pl_ard_esf)
+                    vl_od_pl_ard_cil = converter_valor(vl_od_pl_ard_cil)
+                    vl_oe_pl_ard_esf = converter_valor(vl_oe_pl_ard_esf)
+                    vl_oe_pl_ard_cil = converter_valor(vl_oe_pl_ard_cil)
+                    vl_adicao = converter_valor(vl_adicao)
+                    
+                    refracao.insert_refracao(
+                        cd_medico=cd_medico,
+                        nr_atendimento=nr_atendimento,
+                        tipo_refracao='dinamica',
+                        vl_od_pl_ard_esf=vl_od_pl_ard_esf,
+                        vl_od_pl_ard_cil=vl_od_pl_ard_cil,
+                        vl_od_pl_ard_eixo=vl_od_pl_ard_eixo,
+                        vl_oe_pl_ard_esf=vl_oe_pl_ard_esf,
+                        vl_oe_pl_ard_cil=vl_oe_pl_ard_cil,
+                        vl_oe_pl_ard_eixo=vl_oe_pl_ard_eixo,
+                        vl_adicao=vl_adicao,
+                        ds_observacao=ds_observacao_refracao,
+                        nm_usuario=nm_usuario,
+                    )
+
+                    if any([vl_od_pl_ard_esf, vl_od_pl_ard_cil, vl_od_pl_ard_eixo, vl_oe_pl_ard_esf, vl_oe_pl_ard_cil, vl_oe_pl_ard_eixo, vl_adicao, ds_observacao_refracao]):
+                        ds_oculos = (
+                            "Óculos: "
+                            + (locale.format_string('OD: %+0.2f', vl_od_pl_ard_esf) if vl_od_pl_ard_esf else '')
+                            + (locale.format_string(' / %+0.2f x', vl_od_pl_ard_cil) if vl_od_pl_ard_cil else '')
+                            + (f' {vl_od_pl_ard_eixo}°' if vl_od_pl_ard_eixo else '')
+                            + (locale.format_string(' OE: %+0.2f', vl_oe_pl_ard_esf) if vl_oe_pl_ard_esf else '')
+                            + (locale.format_string(' / %+0.2f x', vl_oe_pl_ard_cil) if vl_oe_pl_ard_cil else '')
+                            + (f' {vl_oe_pl_ard_eixo}°' if vl_oe_pl_ard_eixo else '')
+                            + (locale.format_string(' A=%+0.2f', vl_adicao) if vl_adicao else '')
+                            + ("\nOBS: " + ds_observacao_refracao if ds_observacao_refracao else '')
+                        )
+
+                elif tipo_refracao == 'estatica':
+                    vl_od_pl_are_esf = converter_valor(vl_od_pl_are_esf)
+                    vl_od_pl_are_cil = converter_valor(vl_od_pl_are_cil)
+                    vl_oe_pl_are_esf = converter_valor(vl_oe_pl_are_esf)
+                    vl_oe_pl_are_cil = converter_valor(vl_oe_pl_are_cil)
+                    
+                    refracao.insert_refracao(
+                        cd_medico=cd_medico,
+                        nr_atendimento=nr_atendimento,
+                        tipo_refracao='estatica',
+                        vl_od_pl_are_esf=vl_od_pl_are_esf,
+                        vl_od_pl_are_cil=vl_od_pl_are_cil,
+                        vl_od_pl_are_eixo=vl_od_pl_are_eixo,
+                        vl_oe_pl_are_esf=vl_oe_pl_are_esf,
+                        vl_oe_pl_are_cil=vl_oe_pl_are_cil,
+                        vl_oe_pl_are_eixo=vl_oe_pl_are_eixo,
+                        ds_observacao=ds_observacao_refracao,
+                        nm_usuario=nm_usuario,
+                    )
+
+                    if any([vl_od_pl_are_esf, vl_od_pl_are_cil, vl_od_pl_are_eixo, vl_oe_pl_are_esf, vl_oe_pl_are_cil, vl_oe_pl_are_eixo, ds_observacao_refracao]):
+                        ds_oculos = (
+                            "Óculos: "
+                            + (locale.format_string('OD: %+0.2f', vl_od_pl_are_esf) if vl_od_pl_are_esf else '')
+                            + (locale.format_string(' / %+0.2f x', vl_od_pl_are_cil) if vl_od_pl_are_cil else '')
+                            + (f' {vl_od_pl_are_eixo}°' if vl_od_pl_are_eixo else '')
+                            + (locale.format_string(' OE: %+0.2f', vl_oe_pl_are_esf) if vl_oe_pl_are_esf else '')
+                            + (locale.format_string(' / %+0.2f x', vl_oe_pl_are_cil) if vl_oe_pl_are_cil else '')
+                            + (f' {vl_oe_pl_are_eixo}°' if vl_oe_pl_are_eixo else '')
+                            + ("\nOBS: " + ds_observacao_refracao if ds_observacao_refracao else '')
+                        )
+
+                else:
+                    raise HTTPException(status_code=400, detail="Tipo de refração inválido")
+                
+                request.session[f"ds_oculos_{nr_atendimento}"] = ds_oculos
+                oculos.insert_oculos(cd_medico, nr_atendimento, nm_usuario, ds_oculos)
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao salvar os dados de refração: {str(e)}")
+
+    # Acuidade Visual
+    try:
+        if ds_acuidade:
+            select_nr_seq_acuidade = acuidade_visual.select_nr_seq_acuidade(nr_atendimento)
+            
+            if select_nr_seq_acuidade:
+                nr_seq_acuidade = select_nr_seq_acuidade[0][0]
+                acuidade_visual.update_acuidade(nr_seq_acuidade, ds_acuidade, nm_usuario)
+            else:
+                acuidade_visual.insert_acuidade(cd_medico, nr_atendimento, ds_acuidade, nm_usuario)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao salvar os dados de acuidade visual: {str(e)}")
+
+    # Tonometria
+    try:
+        if ds_tonometria:
+            select_nr_seq_tonometria = pressao.select_nr_seq_tonometria(nr_atendimento)
+            
+            if select_nr_seq_tonometria:
+                nr_seq_tonometria = select_nr_seq_tonometria[0][0]
+                pressao.update_tonometria(nr_seq_tonometria, ds_tonometria, nm_usuario)
+            else:
+                pressao.insert_tonometria(cd_medico, nr_atendimento, ds_tonometria, nm_usuario)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao salvar os dados de pressao intraocular: {str(e)}")
+
+    # Diagnostico
+    try:
+        if ds_diagnostico:
+            print(f"Processing diagnoses string: {ds_diagnostico}")
+            diagnoses = ds_diagnostico.split('\n')
+            print(f"Split diagnoses: {diagnoses}")
+            
+            for diagnosis in diagnoses:
+                print(f"Processing diagnosis: {diagnosis}")
+                # Agora simplesmente inserimos o diagnóstico completo
+                if diagnosis.strip():  # Verifica se não está vazio
+                    print("Inserting diagnosis")
+                    result = diagnostico.insert_diagnostico(
+                        cd_medico, 
+                        nr_atendimento, 
+                        diagnosis.strip(), 
+                        nm_usuario
+                    )
+                    print(f"Insert result: {result}")
+                    time.sleep(0.5)
+    except Exception as e:
+        print(f'Erro diagnostico: {str(e)}')
+        return JSONResponse(
+            content={"status": "error", "mensagem": f"Erro ao salvar diagnóstico: {str(e)}"},
+            status_code=200
+        )
+    
+    # Conduta
+    try:
+        if ds_conduta:
+            select_nr_seq_conduta = conduta.select_nr_seq_conduta(nr_atendimento)
+            
+            if select_nr_seq_conduta:
+                nr_seq_conduta = select_nr_seq_conduta[0][0]
+                conduta.update_conduta(nr_seq_conduta, ds_conduta, nm_usuario)
+            else:
+                conduta.insert_conduta(cd_medico, nr_atendimento, ds_conduta, nm_usuario)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao salvar os dados de conduta: {str(e)}")
+
+    # Receita
+    try:
+        if ds_receita:
+            select_nr_seq_receita = get_receita.select_nr_seq_receita(nr_atendimento)
+            
+            if select_nr_seq_receita:
+                nr_seq_receita = select_nr_seq_receita[0][0]
+                receita.update_receita(nr_seq_receita, ds_receita, nm_usuario)
+            else:
+                receita.insert_receita(nm_usuario, cd_medico, ds_receita, nr_atendimento)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao salvar os dados da receita: {str(e)}")     
+
+    # Exames
+    try:
+        if ds_exames:
+            select_nr_seq_exame = get_exams.select_nr_seq_exame(nr_atendimento)
+            exames_nao_encontrados = []
+    
+            if select_nr_seq_exame:
+                nr_seq_exame = select_nr_seq_exame[0][0]
+                
+                # Atualizar diretamente o campo ds_solicitacao com o texto do textarea
+                # Isso preserva qualquer edição manual feita pelo usuário
+                get_exams.update_exam(nr_seq_exame, ds_exames, nm_usuario)
+                
+                # Sincronizar os itens do pedido com o texto
+                get_exams.deletar_exames_anteriores(nr_seq_exame)
+                
+                # Inserir apenas os códigos de exames que vieram do frontend
+                if codigosExame:
+                    for codigo, qtd in zip(codigosExame, qtdExame):
+                        codigo_verificado = get_exams.verifica_cd_exame(codigo.replace('.','').replace('-',''))
+                        if codigo_verificado:
+                            get_exams.insert_exam_item(nr_seq_exame, codigo.replace('.','').replace('-',''), qtd, nm_usuario)
+                        else:
+                            exames_nao_encontrados.append(codigo)
+            
+            else:
+                # Se não existir um pedido de exame, criar um novo
+                get_exams.insert_exam(cd_medico, nr_atendimento, nm_usuario)
+                select_nr_seq_exame = get_exams.select_nr_seq_exame(nr_atendimento)
+                
+                if select_nr_seq_exame:
+                    nr_seq_exame = select_nr_seq_exame[0][0]
+                    
+                    # Atualizar diretamente o campo ds_solicitacao com o texto do textarea
+                    get_exams.update_exam(nr_seq_exame, ds_exames, nm_usuario)
+                    
+                    # Inserir os códigos extraídos do texto
+                    if codigosExame:
+                        for codigo, qtd in zip(codigosExame, qtdExame):
+                            codigo_verificado = get_exams.verifica_cd_exame(codigo.replace('.','').replace('-',''))
+                            if codigo_verificado:
+                                get_exams.insert_exam_item(nr_seq_exame, codigo.replace('.','').replace('-',''), qtd, nm_usuario)
+                            else:
+                                exames_nao_encontrados.append(codigo)
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao salvar os dados dos exames: {str(e)}")
+
+    #Lente de Contato
+    try:
+        if ds_lentes_contato:
+            select_nr_seq_consulta = get_lentes_contato.select_nr_seq_consulta(nr_atendimento)
+            nr_seq_consulta = select_nr_seq_consulta[0][0]
+
+            select_nr_seq_lentes_contato = get_lentes_contato.select_nr_seq_lentes_contato(nr_seq_consulta)
+
+            if select_nr_seq_lentes_contato:
+                nr_seq_lentes = select_nr_seq_lentes_contato[0][0]
+                get_lentes_contato.update_lentes_contato(nr_seq_lentes, nm_usuario, ds_lentes_contato)
+            else:
+                get_lentes_contato.insert_lentes_contato(nr_seq_consulta, nm_usuario, ds_lentes_contato)
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao salvar os dados lentes: {str(e)}")   
+
+    # Cirurgias
+    try:
+        if ds_cirurgias is not None:
+            # Verifica se já existe cirurgia para o atendimento
+            existe_cirurgia = cirurgia.existe_cirurgia_por_atendimento(nr_atendimento)
+            if existe_cirurgia:
+                cirurgia.update_cirurgia_observacao_por_atendimento(nr_atendimento, ds_cirurgias)
+            else:
+                cirurgia.insert_cirurgia(nr_atendimento, ds_cirurgias, nm_usuario)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao salvar os dados de cirurgia: {str(e)}")
+
+    return JSONResponse(
+        content={"status": "success", "mensagem": "Rascunho salvo com sucesso."},
+        status_code=200
+        )
+
+@app.post("/salvar_liberar/{nr_atendimento}")
+async def salvar_liberar(request: Request, nr_atendimento: int):
+
+    cd_medico = request.session.get("cd_pessoa_fisica")
+
+    if not cd_medico:
+        logger.warning(f"Usuário não autenticado. Redirecionando para login. nr_atendimento={nr_atendimento}")
+        return RedirectResponse("/login", status_code=302)
+    
+    consulta_finalizada = get_status_consulta.get_status_consulta(nr_atendimento)
+
+    if consulta_finalizada:
+        return JSONResponse(
+            {"mensagem": "Ação não autorizada: não é permitido sobrescrever dados de consulta já liberada."},
+            status_code=400
+            )
+
+    else:
+        # Anamnese
+        anamnese.salvar_liberar_anamnese(nr_atendimento)
+        # Refracao
+        refracao.salvar_liberar_refracao(nr_atendimento)
+        # Oculos
+        oculos.salvar_liberar_oculos(nr_atendimento)
+        # Acuidade Visual
+        acuidade_visual.salvar_liberar_acuidade_visual(nr_atendimento)
+        # Tonometria
+        pressao.salvar_liberar_tonometria(nr_atendimento)
+        # Conduta
+        conduta.salvar_liberar_conduta(nr_atendimento)
+        # Exames - Updated to use new function
+        get_exams.salvar_liberar_exame(nr_atendimento)
+
+        # Finaliza a consulta e altera o status na agenda
+        consulta.update_finalizar_consulta(nr_atendimento)
+
+        return JSONResponse(
+            {"mensagem": "Valores liberados com sucesso. Consulta encerrada."},
+            status_code=200)
+    
+
+@app.post("/gerar-pdf-oculos")
+async def gerar_pdf_oculos(request: Request):
+    try:
+        dados = await request.json()
+        tipo = dados.get("tipo") 
+        valores = dados.get("valores")  
+        adicao = dados.get("adicao")
+        observacao = dados.get("observacao")
+        nm_paciente = dados.get("nmPessoaFisica")
+        dt_nascimento = dados.get("dataNascimento")
+        nr_cpf = dados.get("dataCpf")
+
+        print("Debug - received values:", valores)  # Add debug print
+        
+        if tipo == 'estatica':
+            vl_od_pl_ard_esf = valores.get('vl_od_pl_are_esf')
+            vl_od_pl_ard_cil = valores.get('vl_od_pl_are_cil')
+            vl_od_pl_ard_eixo = valores.get('vl_od_pl_are_eixo')
+            vl_oe_pl_ard_esf = valores.get('vl_oe_pl_are_esf')
+            vl_oe_pl_ard_cil = valores.get('vl_oe_pl_are_cil')
+            vl_oe_pl_ard_eixo = valores.get('vl_oe_pl_are_eixo')
+        else:
+            vl_od_pl_ard_esf = valores.get('vl_od_pl_ard_esf')
+            vl_od_pl_ard_cil = valores.get('vl_od_pl_ard_cil')
+            vl_od_pl_ard_eixo = valores.get('vl_od_pl_ard_eixo')
+            vl_oe_pl_ard_esf = valores.get('vl_oe_pl_ard_esf')
+            vl_oe_pl_ard_cil = valores.get('vl_oe_pl_ard_cil')
+            vl_oe_pl_ard_eixo = valores.get('vl_oe_pl_ard_eixo')
+
+        html_pdf = impressao_dados_evolucao.retornar_html_oculos(
+            valores.get("nr_atendimento", "N/A"),
+            vl_od_pl_ard_esf,
+            vl_od_pl_ard_cil,
+            vl_od_pl_ard_eixo,
+            vl_oe_pl_ard_esf,
+            vl_oe_pl_ard_cil,
+            vl_oe_pl_ard_eixo,
+            adicao,
+            observacao,
+            nm_paciente,
+            dt_nascimento,
+            nr_cpf,
+            tipo=tipo
+        )
+            
+        return HTMLResponse(content=html_pdf, status_code=200)
+
+    except Exception as e:
+        print("Error:", str(e))  # Add debug print
+        return {"erro": f"Erro ao gerar o PDF: {str(e)}"}
+
+@app.post("/gerar-pdf-receita")
+async def gerar_pdf_receita(request: Request):
+    try:
+        dados = await request.json()
+        receita = dados.get("receita")  
+        nm_paciente = dados.get("nmPessoaFisica")
+        dt_nascimento = dados.get("dataNascimento")
+        nr_cpf = dados.get("dataCpf")
+
+        try:
+            html_pdf = impressao_dados_evolucao.retornar_html_receita(receita, nm_paciente, dt_nascimento, nr_cpf)
+
+            return HTMLResponse(content=html_pdf, status_code=200)
+        except Exception as e:
+            print(f'Erro ao tentar gerar arquivo PDF: {e}')
+
+    except Exception as e:
+        return {"erro": f"Erro ao gerar o PDF: {str(e)}"}
+    
+
+@app.post("/gerar-pdf-exames")
+async def gerar_pdf_exames(request: Request):
+    try:
+        dados = await request.json()
+        exames = dados.get("exames")  
+        nm_paciente = dados.get("nmPessoaFisica")
+        convenio = dados.get("convenio")
+        dt_nascimento = dados.get("dataNascimento")
+        nr_cpf = dados.get("dataCpf")
+
+        try:
+            html_pdf = impressao_dados_evolucao.retornar_html_exames(exames, nm_paciente, convenio, dt_nascimento, nr_cpf)
+            
+            return HTMLResponse(content=html_pdf, status_code=200)
+        except Exception as e:
+            print(f'Erro ao tentar gerar arquivo PDF: {e}')
+
+    except Exception as e:
+        return {"erro": f"Erro ao gerar o PDF: {str(e)}"}
+    
+@app.get("/prontuario/api/novamacro/{nova_macro}/{tituloMacro}")
+async def nova_macro(nova_macro: str, tituloMacro: str):
+
+    if (nova_macro and tituloMacro):
+        try:
+            conn = await get_db_connection()
+            query = None
+            
+            if tituloMacro == "Queixa Paciente":
+                query = """
+                   INSERT INTO queixa_principal(
+                        ds_queixa_principal
+                    )
+                    VALUES(
+                        $1
+                    )
+                """
+            
+            elif tituloMacro == "Acuidade Visual":
+                query = """
+                    INSERT INTO av_od_oe(
+                        ds_acuidade_visual
+                    )
+                    VALUES(
+                        $1
+                    )
+                """
+
+            elif tituloMacro == "Diagnóstico":
+                query = """
+                   INSERT INTO diagnosticos(
+                        ds_diagnosticos
+                    )
+                    VALUES(
+                        $1
+                    )
+                """
+            
+            elif tituloMacro == "Cirurgias":
+                query = """
+                    INSERT INTO cirurgia(
+                        ds_cirurgia
+                    )
+                    VALUES(
+                        $1
+                    )
+                """
+                    
+            elif tituloMacro == "Oculos":
+                query = """
+                    INSERT INTO oculos_observacao(
+                        ds_observacao
+                    )
+                    VALUES(
+                        $1
+                    )
+                """
+                    
+            await conn.fetch(query, nova_macro)
+
+            await conn.close()
+            return JSONResponse(
+            content={
+                "status": "success",
+                "message": "Nova macro adicionada com sucesso!"
+            },
+            status_code=201)
+
+        except Exception as e:
+            logger.error(f'Erro inesperado ao adicionar nova macro: {e}')
+            return JSONResponse(
+            content={
+                "status": "error",
+                "message": "Erro ao adicionar macro, tente novamente",
+            },
+            status_code=400)
+
+@app.get("/prontuario/api/remover_macro/{title}/{value}")
+async def remover_macro(title: str, value: str):
+    if (value and title):
+        try:
+            conn = await get_db_connection()
+            query = None
+            
+            if title == "Queixa Paciente":
+                query = """
+                    DELETE 
+                        from queixa_principal
+                    WHERE
+                        ds_queixa_principal = $1
+                """
+            
+            elif title == "Acuidade Visual":
+                query = """
+                    DELETE 
+                        from av_od_oe
+                    WHERE
+                        ds_acuidade_visual = $1
+                """
+
+            elif title == "Diagnóstico":
+                query = """
+                    DELETE 
+                        from diagnosticos
+                    WHERE
+                        ds_diagnosticos = $1
+                """
+            
+            elif title == "Cirurgias":
+                query = """
+                    DELETE 
+                        from cirurgia
+                    WHERE
+                        ds_cirurgia = $1
+                """
+                    
+            elif title == "Oculos":
+                query = """
+                    DELETE 
+                        from oculos_observacao
+                    WHERE
+                        ds_observacao = $1
+                """
+                    
+            await conn.fetch(query, value)
+
+            await conn.close()
+            return JSONResponse(
+            content={
+                "status": "success",
+                "message": "Macro removida com sucesso"
+            },
+            status_code=201)
+
+        except Exception as e:
+            logger.error(f'Erro inesperado ao remover macro: {e}')
+            return JSONResponse(
+            content={
+                "status": "error",
+                "message": "Erro ao remover macro, tente novamente",
+            },
+            status_code=204)
+
+
+@app.post("/gerar-pdf-resumo")
+async def gerar_pdf_resumo(request: Request):
+    try:
+        dados = await request.json()
+        nr_atendimento = dados.get("nrAtendimento")
+
+        dados_paciente = get_prontuario.get_dados_paciente(nr_atendimento)
+        nm_paciente, idade_paciente, profissao, convenio, ultima_consulta, sexo, nr_sequencia_ultima_consulta, cpf, nascimento, cd_pessoa_fisica = dados_paciente
+
+        summary = PatientSummary()
+        consultas = summary.get_consultation_history(cd_pessoa_fisica)
+        print(consultas)
+
+        try:
+            html_pdf = impressao_dados_resumo.retornar_html_resumo(nm_paciente, idade_paciente, profissao, convenio, sexo, cpf, nascimento, consultas)
+            
+            return HTMLResponse(content=html_pdf, status_code=200)
+        except Exception as e:
+            print(f'Erro ao tentar gerar arquivo PDF: {e}')
+
+    except Exception as e:
+        return {"erro": f"Erro ao gerar o PDF: {str(e)}"}
+
+@app.get("/get_estatisticas/{dataSelecionada}")
+async def tabela_estatisticas(dataSelecionada: str, request: Request):
+
+    try:
+        estatisticas = get_estatisticas.get_all_counts(dataSelecionada)
+
+        return JSONResponse(
+            content={
+                "status": "success",
+                "estatisticas": estatisticas
+            }
+        )
+    except Exception as e:
+
+        print(f"Erro ao buscar estatísticas: {e}")
+
+        return JSONResponse(
+            content={
+                "status": "error",
+                "message": str(e)
+            }
+        )
+
+@app.get("/api/exames/novo-pacote/{descricao}/{codigos}")
+async def novo_pacote(descricao: str, codigos :str, request: Request):
+
+    try:
+        conn = await get_db_connection()
+        query = None
+
+        query = """
+            INSERT INTO pacotes(ds_pacote)
+            VALUES ($1)
+            RETURNING cd_pacote
+        """
+
+        resultado = await conn.fetchrow(query, descricao)
+        cd_pacote = resultado['cd_pacote']
+        
+        lista_codigos = codigos.split(',')
+        
+        for codigo in lista_codigos:
+            query = """
+                INSERT INTO pacotes_exames (cd_pacote, cd_exame)
+                VALUES ($1, $2)
+            """
+            await conn.execute(query, cd_pacote, codigo.strip())
+
+        return JSONResponse(
+                content={
+                    "status": "success",
+                    "message": "Pacote criado com sucesso"
+                }
+            )
+    except Exception:
+        return JSONResponse(
+                content={
+                    "status": "error",
+                    "message": "Erro ao criar novo pacote, tente novamente!"
+                }
+            )
+    
+    finally:
+        await conn.close()
+
+@app.get("/api/paciente-alergia/{cd_pessoa_fisica}")
+async def get_paciente_alergia(cd_pessoa_fisica: str, request: Request):
+    try:
+        cd_medico = request.session.get("cd_pessoa_fisica")
+        if not cd_medico:
+            return JSONResponse(
+                content={"error": "Usuário não autenticado"},
+                status_code=401
+            )
+
+        query = """
+            SELECT ds_observacao 
+            FROM paciente_alergia 
+            WHERE cd_pessoa_fisica = :cd_pessoa_fisica
+        """
+        
+        results = oraconn.execute_select(query, {'cd_pessoa_fisica': cd_pessoa_fisica})
+        
+        if results and len(results) > 0:
+            ds_observacao = results[0][0] if results[0][0] else ""
+            return JSONResponse(content={"ds_observacao": ds_observacao})
+        else:
+            return JSONResponse(content={"ds_observacao": ""})
+
+    except Exception as e:
+        logger.error(f"Erro ao buscar dados de alergia: {str(e)}")
+        return JSONResponse(
+            content={"error": f"Erro ao buscar dados: {str(e)}"},
+            status_code=500
+        )
+
+@app.get("/api/consultas-antigas/{cd_pessoa_fisica}")
+async def get_consultas_antigas(cd_pessoa_fisica: str, request: Request):
+    try:
+        cd_medico = request.session.get("cd_pessoa_fisica")
+        if not cd_medico:
+            return JSONResponse(
+                content={"error": "Usuário não autenticado"},
+                status_code=401
+            )
+
+        from app.oracledb.get_dados.get_dt_consultas_anteriores import oraconn
+
+        query = """
+            SELECT DISTINCT
+                TO_CHAR(dt_registro, 'DD/MM/YYYY') as data_formatada,
+                dt_registro,
+                cd_pessoa_fisica
+            FROM paciente_alergia 
+            WHERE cd_pessoa_fisica = :cd_pessoa_fisica
+              AND dt_registro IS NOT NULL
+            ORDER BY dt_registro ASC
+        """
+        
+        results = oraconn.execute_select(query, {'cd_pessoa_fisica': cd_pessoa_fisica})
+        
+        consultas_antigas = []
+        if results:
+            for row in results:
+                consultas_antigas.append({
+                    'data_formatada': row[0],
+                    'dt_registro': str(row[1]) if row[1] else None,
+                    'cd_pessoa_fisica': str(row[2]) if row[2] else None
+                })
+        
+        print(f"Consultas antigas encontradas: {len(consultas_antigas)} para paciente {cd_pessoa_fisica}")
+        return JSONResponse(content={"consultas_antigas": consultas_antigas})
+
+    except Exception as e:
+        print(f"Erro ao buscar consultas antigas: {str(e)}")
+        return JSONResponse(
+            content={"error": f"Erro ao buscar consultas antigas: {str(e)}"},
+            status_code=500
+        )
+
+
+def tratar_html_popup(texto):
+    import re
+    titulos = ["QP", "Ref", "AV", "PIO", "Diag", "Exames", "Conduta", "Cirurgia", "Lente"]
+    # Remove <br> após títulos
+    for titulo in titulos:
+        texto = re.sub(
+            rf'(<b>\s*{titulo}\s*:?\s*</b>|<b>\s*{titulo}\s*:?\s*<b>|{titulo}\s*:?)\s*<br\s*/?>',
+            lambda m: m.group(1),
+            texto,
+            flags=re.IGNORECASE
+        )
+    # Remove títulos que estão "vazios" (sem texto relevante entre eles e o próximo título)
+    for titulo in titulos:
+        texto = re.sub(
+            rf'(<b>\s*{titulo}\s*:?\s*</b>|<b>\s*{titulo}\s*:?\s*<b>|{titulo}\s*:?)'
+            r'((\s*<br\s*/?>\s*)*)'
+            r'(?=(<b>|$))',  # Só remove se entre o título e o próximo <b> ou fim não houver texto
+            lambda m: '' if not re.search(r'[^\s<br>]', texto[m.end():texto.find('<b>', m.end()) if '<b>' in texto[m.end():] else None]) else m.group(0),
+            texto,
+            flags=re.IGNORECASE
+        )
+    return texto
+
+@app.get("/api/paciente-alergia-por-data/{cd_pessoa_fisica}")
+async def get_paciente_alergia_por_data(cd_pessoa_fisica: str, request: Request, data_registro: str = Query(...)):
+    try:
+        cd_medico = request.session.get("cd_pessoa_fisica")
+        if not cd_medico:
+            return JSONResponse(
+                content={"error": "Usuário não autenticado"},
+                status_code=401
+            )
+
+        from app.oracledb.get_dados.get_dt_consultas_anteriores import oraconn
+
+        query = """
+            SELECT ds_observacao 
+            FROM paciente_alergia 
+            WHERE cd_pessoa_fisica = :cd_pessoa_fisica
+              AND TO_CHAR(dt_registro, 'DD/MM/YYYY') = :data_registro
+        """
+        
+        results = oraconn.execute_select(query, {
+            'cd_pessoa_fisica': cd_pessoa_fisica,
+            'data_registro': data_registro
+        })
+        
+        print(f"Buscando dados para paciente {cd_pessoa_fisica} na data {data_registro}")
+        print(f"Resultados encontrados: {len(results) if results else 0}")
+        
+        if results and len(results) > 0:
+            ds_observacao = results[0][0] if results[0][0] else ""
+            ds_observacao = tratar_html_popup(ds_observacao)
+            print(f"Observação encontrada: {len(ds_observacao)} caracteres")
+            return JSONResponse(content={"ds_observacao": ds_observacao})
+        else:
+            print("Nenhum resultado encontrado")
+            return JSONResponse(content={"ds_observacao": "Nenhum dado histórico encontrado para esta data."})
+
+    except Exception as e:
+        print(f"Erro ao buscar dados de alergia por data: {str(e)}")
+        return JSONResponse(
+            content={"error": f"Erro ao buscar dados: {str(e)}"},
+            status_code=500
+        )
+
+
+@app.get("/api/debug-paciente-alergia/{cd_pessoa_fisica}")
+async def debug_paciente_alergia_especifico(cd_pessoa_fisica: str, request: Request):
+    try:
+        from app.oracledb.get_dados.get_dt_consultas_anteriores import oraconn
+        
+        query = """
+            SELECT 
+                TO_CHAR(dt_registro, 'DD/MM/YYYY HH24:MI') as dt_registro_formatada,
+                dt_registro,
+                LENGTH(ds_observacao) as tamanho_observacao,
+                SUBSTR(ds_observacao, 1, 100) as inicio_observacao,
+                nr_atendimento,
+                nm_usuario,
+                dt_atualizacao
+            FROM paciente_alergia 
+            WHERE cd_pessoa_fisica = :cd_pessoa_fisica
+            ORDER BY dt_registro ASC
+        """
+        
+        results = oraconn.execute_select(query, {'cd_pessoa_fisica': cd_pessoa_fisica})
+        
+        registros = []
+        if results:
+            for row in results:
+                registros.append({
+                    'dt_registro_formatada': row[0],
+                    'dt_registro': str(row[1]),
+                    'tamanho_observacao': row[2],
+                    'inicio_observacao': row[3],
+                    'nr_atendimento': row[4],
+                    'nm_usuario': row[5],
+                    'dt_atualizacao': str(row[6]) if row[6] else None
+                })
+        
+        return JSONResponse(content={
+            "cd_pessoa_fisica": cd_pessoa_fisica,
+            "total_registros": len(registros),
+            "registros": registros
+        })
+        
+    except Exception as e:
+        return JSONResponse(
+            content={"error": f"Erro no debug: {str(e)}"},
+            status_code=500
+        )
+
+from app.oracledb.insert_update_dados import conduta
+
+@app.post("/api/receituario/salvar")
+async def salvar_receituario(request: Request):
+    dados = await request.json()
+    nr_atendimento = dados.get("nr_atendimento")
+    ds_conduta = dados.get("ds_conduta")
+    ds_observacao = dados.get("ds_observacao")
+    nm_usuario = request.session.get("nm_usuario")
+    cd_medico = request.session.get("cd_pessoa_fisica")  
+
+    if not nr_atendimento or not nm_usuario:
+        return JSONResponse(content={"status": "error", "mensagem": "Dados obrigatórios não informados."}, status_code=400)
+
+    if not ds_observacao or not ds_observacao.strip():
+        return JSONResponse(content={"status": "error", "mensagem": "Receita vazia. Não é possível salvar."}, status_code=400)
+
+    select_nr_seq_conduta = conduta.select_nr_seq_conduta(nr_atendimento)
+    if not select_nr_seq_conduta:
+        conduta.insert_conduta(cd_medico, nr_atendimento, ds_conduta, nm_usuario)
+        select_nr_seq_conduta = conduta.select_nr_seq_conduta(nr_atendimento)
+        if not select_nr_seq_conduta:
+            return JSONResponse(content={"status": "error", "mensagem": "Não foi possível criar a conduta."}, status_code=500)
+    nr_seq_conduta = select_nr_seq_conduta[0][0]
+
+    conduta.update_conduta(nr_seq_conduta, ds_conduta, nm_usuario)
+    conduta.update_observacao_conduta(nr_seq_conduta, ds_observacao, nm_usuario)
+
+    return JSONResponse(content={"status": "success", "mensagem": "Receituário salvo com sucesso."}, status_code=200)
+
+@app.get("/api/receituario/observacao/{nr_atendimento}")
+async def get_receituario_observacao(nr_atendimento: str):
+    ds_observacao = get_conduta.get_ds_observacao(nr_atendimento)
+    return {"ds_observacao": ds_observacao or ""}
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import JSONResponse
+
+@app.get("/api/historico-paciente/{cd_pessoa_fisica}")
+async def historico_paciente(cd_pessoa_fisica: str):
+    try:
+        # Consultas (oft_consulta)
+        consultas = get_consultas_por_paciente(cd_pessoa_fisica)
+
+        historico = []
+
+        for consulta in consultas:
+            historico.append({
+                "data_consulta": consulta["data_consulta"],
+                "tipo": "normal",
+                "medico": consulta.get("medico", ""),
+                "conteudo": formatar_conteudo_consulta(consulta)
+            })
+
+        # Consultas (paciente_alergia)
+        consultas_antigas = get_consultas_antigas_alergia(cd_pessoa_fisica)
+
+        for antiga in consultas_antigas:
+            historico.append({
+                "data_consulta": antiga["data_consulta"],
+                "tipo": "anterior",
+                "medico": "",
+                "conteudo": antiga["ds_observacao"]  # já vem formatado
+            })
+
+        # Ordenar por data_consulta
+        def parse_data(data_str):
+            try:
+                return datetime.strptime(data_str, "%d/%m/%Y")
+            except:
+                return datetime.min
+
+        historico.sort(key=lambda x: parse_data(x["data_consulta"]))
+
+        return JSONResponse(content=historico)
+    except Exception as e:
+        print(f"[ERRO] Exception no endpoint historico-paciente: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+		
+
+
+def formatar_conteudo_consulta(consulta):
+    """
+    Junta os campos do prontuário em um bloco de texto formatado.
+    Diagnósticos e outros campos multiline devem ser tratados.
+    """
+    partes = []
+    if consulta.get("queixa"):
+        partes.append(f"Queixa: {consulta['queixa']}")
+    if consulta.get("refracao"):
+        partes.append(f"Refração: {consulta['refracao']}")
+    if consulta.get("acuidade"):
+        partes.append(f"Acuidade: {consulta['acuidade']}")
+    if consulta.get("pressao"):
+        partes.append(f"Pressão: {consulta['pressao']}")
+    if consulta.get("diagnostico"):
+        diag = consulta["diagnostico"]
+        if isinstance(diag, list):
+            diag = "\n".join(diag)
+        elif isinstance(diag, str) and "\n" in diag:
+            diag = diag.strip()
+        partes.append(f"Diagnóstico:\n{diag}")
+    if consulta.get("conduta"):
+        partes.append(f"Conduta: {consulta['conduta']}")
+    if consulta.get("exames"):
+        partes.append(f"Exames: {consulta['exames']}")
+    if consulta.get("cirurgia"):
+        partes.append(f"Cirurgia: {consulta['cirurgia']}")
+    if consulta.get("lentes_contato"):
+        partes.append(f"Lentes de Contato: {consulta['lentes_contato']}")
+    texto = "\n\n".join(partes)
+    texto = tratar_html_popup(texto)
+    return "\n\n".join(partes)

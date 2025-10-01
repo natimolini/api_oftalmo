@@ -1,0 +1,498 @@
+/**
+ * Module for saving medical record draft data with optimized performance
+ */
+import { throttle, debounce } from './utils.js';
+import { showSavingIndicator, hideSavingIndicator } from './loading-indicator.js';
+
+// Variáveis para controlar o salvamento
+let ultimoSalvamento = Date.now();
+let salvamentoPendente = false;
+let dadosSalvamentoTimeout = null;
+let ultimaSecao = null;
+
+// Tempo mínimo entre salvamentos (3 segundos)
+const INTERVALO_MIN_SALVAMENTO = 3000;
+
+// Cache para evitar processar dados desnecessariamente
+let cacheColetaDados = {
+    timestamp: 0,
+    secao: null,
+    dados: null
+};
+
+// Tempo de expiração do cache (500ms)
+const CACHE_EXPIRACAO = 500;
+
+/**
+ * Collects and processes data from various form elements based on the active section
+ * @param {string} sectionAtiva - The currently active section identifier
+ * @returns {Object} Collected form data ready for submission
+ */
+export async function coletarDadosFormulario(sectionAtiva) {
+    const agora = Date.now();
+    
+    // Usar cache se disponível e válido (mesma seção e tempo não expirado)
+    if (cacheColetaDados.secao === sectionAtiva && 
+        agora - cacheColetaDados.timestamp < CACHE_EXPIRACAO) {
+        return cacheColetaDados.dados;
+    }
+
+    let ds_refracao = '';
+    let ds_exames = '';
+    let ds_conduta = '';
+    let codigosExame = [];
+    let nomesExame = [];
+    let qtdExame = [];
+
+    if (sectionAtiva === 'receituario') {
+        const textareaReceita = document.getElementById('receita');
+        if (!textareaReceita || !textareaReceita.value.trim()) {
+            exibirMensagem('O campo de receita está vazio. Preencha antes de salvar ou imprimir.', 'warning');
+            hideSavingIndicator();
+            return { status: 'error', mensagem: 'Receita vazia' };
+        }
+        let ds_observacao = '';
+        let ds_conduta = '';
+        if (textareaReceita) {
+            ds_observacao = textareaReceita.value.trim();
+            const linhas = ds_observacao.split('\n');
+            const nomesMedicamentos = linhas
+                .filter(linha => linha.includes(':') && !linha.trim().toUpperCase().startsWith('USO'))
+                .map(linha => {
+                    const nome = linha.split(':')[0].trim();
+                    return nome ? `- ${nome}` : '';
+                })
+                .filter(nome => nome); // Remove vazios
+            ds_conduta = nomesMedicamentos.join('\n');
+        }
+        return {
+            nrAtendimento: document.getElementById('nr_atendimento').textContent.trim(),
+            ds_conduta,
+            ds_observacao
+        };
+    }
+
+    const refracaoTextarea = document.getElementById('textarea-refracao');
+    if (sectionAtiva === 'oculos') {
+        try {
+            const oculosData = [];
+            const tipoRefracao = document.querySelector('input[name="tipo_refracao"]:checked')?.value;
+    
+            if (tipoRefracao === 'dinamica') {
+                const dynamicFields = {
+                    'od_esf': document.querySelector('input[name="vl_od_pl_ard_esf"]')?.value,
+                    'od_cil': document.querySelector('input[name="vl_od_pl_ard_cil"]')?.value,
+                    'od_eixo': document.querySelector('input[name="vl_od_pl_ard_eixo"]')?.value,
+                    'oe_esf': document.querySelector('input[name="vl_oe_pl_ard_esf"]')?.value,
+                    'oe_cil': document.querySelector('input[name="vl_oe_pl_ard_cil"]')?.value,
+                    'oe_eixo': document.querySelector('input[name="vl_oe_pl_ard_eixo"]')?.value,
+                    'adicao': document.querySelector('input[name="vl_adicao"]')?.value,
+                };
+    
+                if (Object.values(dynamicFields).some(value => value)) {
+                    oculosData.push(" Óculos: ");
+                    const { od_esf, od_cil, od_eixo, oe_esf, oe_cil, oe_eixo, adicao } = dynamicFields;
+                    const replaceDot = (value) => value.replace('.', ',');
+
+                    if (od_esf || od_cil || od_eixo) {
+                        let od = " OD:";
+
+                        od += od_esf ? ` ${replaceDot(positiveSimbol(od_esf))}` : '';
+                        od += od_cil ? ` / ${replaceDot(positiveSimbol(od_cil))}` : '';
+                        od += od_eixo ? ` x ${od_eixo}°` : '';
+                        oculosData.push(od);
+                    }
+
+                    if (oe_esf || oe_cil || oe_eixo) {
+                        let oe = " OE:";
+
+                        oe += oe_esf ? ` ${replaceDot(positiveSimbol(oe_esf))}` : '';
+                        oe += oe_cil ? ` / ${replaceDot(positiveSimbol(oe_cil))}` : '';
+                        oe += oe_eixo ? ` x ${oe_eixo}°` : '';
+                        oculosData.push(oe);
+                    }
+
+                    if (adicao) oculosData.push(` A=${replaceDot(positiveSimbol(adicao))}`);
+                }
+            } else if (tipoRefracao === 'estatica') {
+                const staticFields = {
+                    'od_esf': document.querySelector('input[name="vl_od_pl_are_esf"]')?.value,
+                    'od_cil': document.querySelector('input[name="vl_od_pl_are_cil"]')?.value,
+                    'od_eixo': document.querySelector('input[name="vl_od_pl_are_eixo"]')?.value,
+                    'oe_esf': document.querySelector('input[name="vl_oe_pl_are_esf"]')?.value,
+                    'oe_cil': document.querySelector('input[name="vl_oe_pl_are_cil"]')?.value,
+                    'oe_eixo': document.querySelector('input[name="vl_oe_pl_are_eixo"]')?.value
+                };
+    
+                if (Object.values(staticFields).some(value => value)) {
+                    oculosData.push("Óculos:");
+                    if (staticFields.od_esf || staticFields.od_cil || staticFields.od_eixo) {
+                        let od = "OD:";
+                        od += staticFields.od_esf ? ` ${staticFields.od_esf}` : '';
+                        od += staticFields.od_cil ? ` / ${staticFields.od_cil}` : '';
+                        od += staticFields.od_eixo ? ` x ${staticFields.od_eixo}°` : '';
+                        oculosData.push(od);
+                    }
+                    if (staticFields.oe_esf || staticFields.oe_cil || staticFields.oe_eixo) {
+                        let oe = "OE:";
+                        oe += staticFields.oe_esf ? ` ${staticFields.oe_esf}` : '';
+                        oe += staticFields.oe_cil ? ` / ${staticFields.oe_cil}` : '';
+                        oe += staticFields.oe_eixo ? ` x ${staticFields.oe_eixo}°` : '';
+                        oculosData.push(oe);
+                    }
+                }
+            }
+    
+            const observacao = document.querySelector('textarea[name="ds_observacao_refracao"]')?.value?.trim();
+            if (observacao) {
+                oculosData.push(`\nObservações: ${observacao}`);
+            }
+            if (oculosData.length > 0 && refracaoTextarea) {
+                refracaoTextarea.value = oculosData.join('');
+                refracaoTextarea.dispatchEvent(new Event('input'));
+            }
+            ds_refracao = refracaoTextarea?.value || '';
+        } catch (error) {
+            console.error("Erro ao processar dados de óculos:", error);
+            throw new Error("Erro ao salvar informações Óculos");
+        }
+    }
+    
+    // Process data from the exams section
+    if (sectionAtiva === 'exames') {
+        const examsTextarea = document.getElementById('textarea-exames');
+        if (examsTextarea) {
+            ds_exames = examsTextarea.value || '';
+            
+            const exameRegex = /^([0-9]+\.[0-9]+\.[0-9]+-[0-9]+)\s*-\s*(.+?)\s*(?:\(([0-9]+)x\))?$/gm;
+            let match;
+            
+            codigosExame = [];
+            nomesExame = [];
+            qtdExame = [];
+            
+            while ((match = exameRegex.exec(ds_exames)) !== null) {
+                const codigo = match[1];
+                const nome = match[2].trim();
+                const quantidade = match[3] || '1';
+                
+                codigosExame.push(codigo);
+                nomesExame.push(nome);
+                qtdExame.push(quantidade);
+            }
+            
+            console.log('Exames extraídos do texto:', {codigosExame, nomesExame, qtdExame});
+        }
+    }
+
+    const nrAtendimento = document.getElementById("nr_atendimento")?.textContent?.trim();
+    if (!nrAtendimento) {
+        throw new Error("Número de atendimento não encontrado!");
+    }
+
+    const ds_anamnese = document.querySelector('textarea[name="ds_anamnese"]')?.value || '';
+    const ds_acuidade = document.querySelector('textarea[name="ds_acuidade"]')?.value || '';
+    const ds_tonometria = document.querySelector('textarea[name="ds_tonometria"]')?.value || '';
+    const ds_diagnostico = document.querySelector('textarea[name="ds_diagnostico"]')?.value || '';
+    const ds_lentes_contato = document.getElementById('text-area-lentes-contato')?.value || '';
+    const ds_cirurgias = document.getElementById('text-area-cirurgia')?.value || ''; // <-- Adicione esta linha
+
+    const dadosColetados = {
+        nrAtendimento,
+        ds_anamnese,
+        ds_refracao,
+        ds_acuidade,
+        ds_tonometria,
+        ds_diagnostico,
+        ds_conduta,
+        ds_exames,
+        ds_cirurgias,
+        ds_lentes_contato,
+        codigosExame,
+        nomesExame,
+        qtdExame
+    };
+    
+    cacheColetaDados = {
+        timestamp: agora,
+        secao: sectionAtiva,
+        dados: dadosColetados
+    };
+    
+    return dadosColetados;
+}
+
+/**
+ * @param {string|number} value - The value to format
+ * @returns {string} Formatted value with appropriate sign
+ */
+function positiveSimbol(value) {
+    if (!value) return '';
+    const num = parseFloat(value);
+    return !isNaN(num) ? (num > 0 ? `+${num.toFixed(2)}` : num.toFixed(2)) : '';
+}
+
+/**
+ * Separa texto livre e medicamentos do campo conduta
+ * @param {string} textoConduta
+ * @returns {{livre: string[], medicamentos: string[]}}
+ */
+function separarTextoLivreEMedicamentos(textoConduta) {
+    const linhas = (textoConduta || '').split('\n').map(l => l.trim()).filter(Boolean);
+    const medicamentos = linhas.filter(l => l.startsWith('- '));
+    const livre = linhas.filter(l => !l.startsWith('- '));
+    return { livre, medicamentos };
+}
+
+/**
+ * Mescla texto livre e medicamentos, evitando duplicatas de medicamentos
+ * @param {string[]} livre
+ * @param {string[]} medicamentos
+ * @returns {string}
+ */
+function mesclarConduta(livre, medicamentos) {
+    const medicamentosUnicos = Array.from(new Set(medicamentos));
+    return [...livre, ...medicamentosUnicos].join('\n');
+}
+
+/**
+ * Versão otimizada da função salvarRascunho com throttling
+ * @param {string} sectionAtiva - A seção atualmente ativa
+ * @param {Function} enviarDadosProntuario - Função para enviar dados ao servidor
+ * @param {Function} exibirMensagem - Função para exibir mensagens ao usuário
+ * @param {boolean} forceImediato - Se deve forçar o salvamento imediato
+ * @returns {Promise<Object|null>} Resultado da operação de salvamento ou null
+ */
+export async function salvarRascunho(sectionAtiva, enviarDadosProntuario, exibirMensagem, forceImediato = false) {
+    // Se a seção mudou, salvamos os dados da seção anterior
+    const mudancaDeSecao = ultimaSecao && ultimaSecao !== sectionAtiva;
+    
+    // Cancelar timeout existente se houver mudança de seção
+    if (mudancaDeSecao && dadosSalvamentoTimeout) {
+        clearTimeout(dadosSalvamentoTimeout);
+        dadosSalvamentoTimeout = null;
+    }
+    
+    ultimaSecao = sectionAtiva;
+    
+    // Verificar se precisamos salvar imediatamente
+    const agora = Date.now();
+    const tempoDesdeUltimoSalvamento = agora - ultimoSalvamento;
+    
+    // Salvar imediatamente se forçado ou se passou tempo suficiente desde o último salvamento
+    if (forceImediato || tempoDesdeUltimoSalvamento > INTERVALO_MIN_SALVAMENTO) {
+        // Se já temos um salvamento pendente, cancelamos o agendamento
+        if (dadosSalvamentoTimeout) {
+            clearTimeout(dadosSalvamentoTimeout);
+            dadosSalvamentoTimeout = null;
+        }
+        
+        // Executamos imediatamente
+        return executarSalvamento(sectionAtiva, enviarDadosProntuario, exibirMensagem);
+    } else {
+        // Se já temos um salvamento agendado, não fazemos nada
+        if (dadosSalvamentoTimeout) return null;
+        
+        // Agendar salvamento para depois do intervalo mínimo
+        return new Promise((resolve) => {
+            dadosSalvamentoTimeout = setTimeout(async () => {
+                dadosSalvamentoTimeout = null;
+                const resultado = await executarSalvamento(sectionAtiva, enviarDadosProntuario, exibirMensagem);
+                resolve(resultado);
+            }, INTERVALO_MIN_SALVAMENTO - tempoDesdeUltimoSalvamento);
+        });
+    }
+}
+
+/**
+ * Função que realmente executa o salvamento
+ * @private
+ */
+async function executarSalvamento(sectionAtiva, enviarDadosProntuario, exibirMensagem) {
+    if (salvamentoPendente) return null;
+    
+    try {
+        salvamentoPendente = true;
+        showSavingIndicator();
+        console.log(`Executando salvamento para seção: ${sectionAtiva}`);
+        
+        // Exames (mantém igual)
+        if (sectionAtiva === 'exames') {
+            // Transferir exames selecionados para o textarea antes de salvar
+            const examsTextarea = document.getElementById('textarea-exames');
+            const selectedExamsTable = document.querySelector('.tabela-exames-selecionados tbody');
+            
+            if (examsTextarea && selectedExamsTable) {
+                // Extrair os exames selecionados da tabela
+                const selectedExams = Array.from(selectedExamsTable.querySelectorAll('tr:not(.nenhum-exame)'))
+                    .map(row => ({
+                        examCode: row.querySelector('.exam-code')?.textContent.trim(),
+                        examName: row.querySelector('.exam-name')?.textContent.trim(),
+                        quantity: row.querySelector('.exam-quantity')?.value || '1'
+                    }))
+                    .filter(exam => exam.examCode && exam.examName);
+
+                if (selectedExams.length > 0) {
+                    // Formatar os exames selecionados
+                    const formattedExams = selectedExams.map(exam => 
+                        `${exam.examCode} - ${exam.examName}`
+                    ).join('\n');
+                    
+                    // Preservar conteúdo existente e adicionar novos exames
+                    const existingContent = examsTextarea.value?.trim() || '';
+                    
+                    // Verificar se os exames já estão no textarea
+                    const existingLines = existingContent.split('\n');
+                    const newLines = formattedExams.split('\n');
+                    
+                    // Filtrar apenas exames não existentes
+                    const uniqueNewLines = newLines.filter(newLine => {
+                        // Extrair código do exame para comparação
+                        const newCode = newLine.split(' - ')[0].trim();
+                        
+                        // Verificar se este código já existe no textarea
+                        return !existingLines.some(existingLine => 
+                            existingLine.trim().startsWith(newCode)
+                        );
+                    });
+                    
+                    // Adicionar apenas exames únicos
+                    if (uniqueNewLines.length > 0) {
+                        const uniqueNewContent = uniqueNewLines.join('\n');
+                        examsTextarea.value = existingContent 
+                            ? `${existingContent}\n${uniqueNewContent}` 
+                            : uniqueNewContent;
+                            
+                        // Disparar evento para notificar mudança
+                        examsTextarea.dispatchEvent(new Event('input'));
+
+                        // Marcar o textarea como editado pelo usuário
+                        examsTextarea.setAttribute('data-user-edited', 'true');
+                        
+                        console.log('Exames transferidos para o textarea:', uniqueNewLines);
+                    }
+                }
+            }
+        } else if (sectionAtiva === 'receituario') {
+            const dados = await coletarDadosFormulario(sectionAtiva);
+
+            // 1. Texto atual do campo conduta
+            const condutaTextarea = document.getElementById('textarea-conduta');
+            const textoCondutaAtual = condutaTextarea?.value || '';
+
+            // 2. Separe texto livre e medicamentos do campo conduta atual
+            const { livre: textoLivre, medicamentos: medicamentosAtuais } = separarTextoLivreEMedicamentos(textoCondutaAtual);
+
+            // 3. Separe medicamentos vindos do receituário (dados.ds_conduta)
+            const medicamentosNovos = (dados.ds_conduta || '').split('\n').map(l => l.trim()).filter(Boolean);
+
+            // 4. Mescle texto livre do usuário + medicamentos do receituário (sem duplicatas)
+            const condutaFinal = mesclarConduta(textoLivre, medicamentosNovos);
+
+            // 5. Atualize o campo conduta e envie para o backend
+            if (condutaTextarea) {
+                condutaTextarea.value = condutaFinal;
+                condutaTextarea.dispatchEvent(new Event('input'));
+            }
+
+            const response = await fetch('/api/receituario/salvar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    nr_atendimento: dados.nrAtendimento,
+                    ds_conduta: condutaFinal,
+                    ds_observacao: dados.ds_observacao
+                })
+            });
+            const data = await response.json();
+            if (data.status === 'success') {
+                exibirMensagem('Receituário salvo com sucesso!', 'success');
+            } else {
+                exibirMensagem(data.mensagem || 'Erro ao salvar receituário.', 'error');
+            }
+            return data;
+        }
+
+        // --- NOVO: Mesclar conduta do usuário com dados automáticos e evitar duplicidade ---
+        if (sectionAtiva === 'evolucao' || sectionAtiva === undefined) {
+            const condutaTextarea = document.getElementById('textarea-conduta');
+            if (condutaTextarea) {
+                let textoUsuario = condutaTextarea.value || '';
+
+                // Obtenha as macros/protocolos do campo oculto
+                let dadosAutomaticos = document.getElementById('macros-conduta-atuais')?.value || '';
+
+                // Mesclar e remover duplicatas
+                const linhasUsuario = textoUsuario.split('\n').map(l => l.trim()).filter(Boolean);
+                const linhasAutomaticas = dadosAutomaticos.split('\n').map(l => l.trim()).filter(Boolean);
+
+                const linhasUnicas = Array.from(new Set([...linhasUsuario, ...linhasAutomaticas]));
+
+                condutaTextarea.value = linhasUnicas.join('\n');
+                condutaTextarea.dispatchEvent(new Event('input'));
+            }
+        }
+        // --- FIM DO NOVO TRECHO ---
+
+        // Coletar dados do formulário usando a função existente
+        const dados = await coletarDadosFormulario(sectionAtiva);
+
+        // Enviar dados para o servidor
+        const response = await enviarDadosProntuario(
+            dados.nrAtendimento,
+            dados.ds_anamnese,
+            dados.ds_refracao, 
+            dados.ds_acuidade,
+            dados.ds_tonometria,
+            dados.ds_diagnostico,
+            dados.ds_conduta,
+            dados.ds_exames,
+            dados.ds_lentes_contato,
+            dados.codigosExame,
+            dados.nomesExame,
+            dados.qtdExame,
+            dados.ds_cirurgias
+
+        );
+        
+        ultimoSalvamento = Date.now();
+
+        if (response) {
+            const responseData = await response.json();
+            if (sectionAtiva === 'botao-clicado') {
+                if (response.ok) {
+                    exibirMensagem(responseData.mensagem || "Rascunho salvo com sucesso", "success");
+                } else if (responseData.status === "error") {
+                    exibirMensagem(responseData.mensagem || "Erro ao salvar rascunho", "error");
+                }
+            }
+            hideSavingIndicator();
+            return responseData;
+        }
+        hideSavingIndicator();
+        return null;
+    } catch (error) {
+        console.error("Erro ao salvar rascunho:", error);
+        if (sectionAtiva === 'botao-clicado') {
+            exibirMensagem(error.message || "Erro ao salvar rascunho", "error");
+        }
+        hideSavingIndicator();
+        return null;
+    } finally {
+        salvamentoPendente = false;
+        hideSavingIndicator();
+    }
+}
+
+/**
+ * Reloads the page with a loading overlay
+ */
+function reloadPage() {
+    // Display loading overlay
+    document.getElementById('loadingOverlay').style.display = 'flex';
+
+    // Reload after short delay
+    setTimeout(() => {
+        location.reload();
+    }, 500);
+}
