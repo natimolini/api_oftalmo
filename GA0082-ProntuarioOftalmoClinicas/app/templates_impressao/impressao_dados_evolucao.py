@@ -191,203 +191,178 @@ def retornar_html_receita(receita, nm_paciente, dt_nascimento, nr_cpf, nr_copias
     # Dividir a receita em itens individuais
     itens_receita = [item.strip() for item in receita.split('\n\n') if item.strip()]
     
-    # Calcular quantas páginas serão necessárias
-    itens_por_pagina = 18
-    total_paginas = (len(itens_receita) + itens_por_pagina - 1) // itens_por_pagina
-    
     data_atual = datetime.now()
     data_formatada = data_atual.strftime("%d de %B de %Y")
     data_nascimento_formatada = formatar_data(dt_nascimento)
     
-    # Criar as páginas necessárias
-    todas_paginas = ""
-    for pagina in range(total_paginas):
-        inicio = pagina * itens_por_pagina
-        fim = min((pagina + 1) * itens_por_pagina, len(itens_receita))
+    # Processar cada item com a nova formatação de 3 linhas
+    formatted_items = []
+    for item in itens_receita:
+        # Separar o item em linhas
+        lines = item.split("\n")
+        formatted_item = ""
         
-        # Extrair os itens para esta página
-        itens_pagina = itens_receita[inicio:fim]
+        # Primeira linha: Tipo de uso (USO: ...)
+        uso_line = ""
+        medicamento_line = ""
+        instrucoes_line = ""
         
-        # Processar cada item com a nova formatação de 3 linhas
-        formatted_items = []
-        for item in itens_pagina:
-            # Separar o item em linhas
-            lines = item.split("\n")
-            formatted_item = ""
-            
-            # Primeira linha: Tipo de uso (USO: ...)
-            uso_line = ""
-            medicamento_line = ""
-            instrucoes_line = ""
-            
-            for line in lines:
-                if line.startswith("USO:") or line.startswith("=> USO"):
-                    uso_line = line
-                elif ":" in line and not line.startswith("USO:") and not line.startswith("=> USO"):
-                    # Separar o nome do medicamento das instruções
-                    parts = line.split(":", 1)
-                    if len(parts) == 2:
-                        medicamento_line = parts[0].strip() + ":"
-                        instrucoes_line = parts[1].strip()
+        for line in lines:
+            if line.startswith("USO:") or line.startswith("=> USO"):
+                uso_line = line
+            elif ":" in line and not line.startswith("USO:") and not line.startswith("=> USO"):
+                # Separar o nome do medicamento das instruções
+                parts = line.split(":", 1)
+                if len(parts) == 2:
+                    medicamento_line = parts[0].strip() + ":"
+                    instrucoes_line = parts[1].strip()
+            else:
+                # Se não for uma linha especial, adicionar às instruções
+                if instrucoes_line:
+                    instrucoes_line += " " + line
                 else:
-                    # Se não for uma linha especial, adicionar às instruções
-                    if instrucoes_line:
-                        instrucoes_line += " " + line
-                    else:
-                        instrucoes_line = line
-            
-            # Montar o item formatado com a estrutura de 3 linhas
-            if uso_line:
-                formatted_item += uso_line 
-            if medicamento_line:
-                if formatted_item:
-                    formatted_item += "<br>" + medicamento_line
-                else:
-                    formatted_item = medicamento_line
-            if instrucoes_line:
-                if formatted_item:
-                    formatted_item += "<br>" + instrucoes_line
-                else:
-                    formatted_item = instrucoes_line
-                    
-            # Adicionar o item formatado à lista de itens
+                    instrucoes_line = line
+        
+        # Montar o item formatado com a estrutura de 3 linhas
+        if uso_line:
+            formatted_item += uso_line 
+        if medicamento_line:
             if formatted_item:
-                formatted_items.append(f"- {formatted_item}")
-        
-        # Adicionar espaçamento entre os blocos de medicamentos
-        receita_pagina = "".join([f'<div class="med-item">{item}</div>' for item in formatted_items])
-        
-        # Adicionar quebra de página antes de cada nova página (exceto a primeira)
-        if pagina > 0:
-            todas_paginas += '<div class="page-break"></div>'
-        
-        # Criar o conteúdo para esta página
-        todas_paginas += f"""
-        <div class="receita-texto">{receita_pagina}</div>
-        """
+                formatted_item += "<br>" + medicamento_line
+            else:
+                formatted_item = medicamento_line
+        if instrucoes_line:
+            if formatted_item:
+                formatted_item += "<br>" + instrucoes_line
+            else:
+                formatted_item = instrucoes_line
+                
+        # Adicionar o item formatado à lista de itens
+        if formatted_item:
+            formatted_items.append(f'<div class="med-item">- {formatted_item}</div>')
     
-    conteudo_final = ""
-    for i in range(nr_copias):
-        if i > 0:
-            conteudo_final += '<div class="page-break"></div>'
-        conteudo_final += todas_paginas
+    # Juntar todos os itens
+    conteudo_medicamentos = "".join(formatted_items)
     
-    # Antes de inserir no HTML, converta as quebras de linha
-    receita_formatada = receita.replace('\n', '<br>')
+    # Gerar o HTML completo com suporte a header/footer em todas as páginas
     IMPRESSAO_RECEITA = f"""
-    <!DOCTYPE html>
-    <html lang="pt-BR">
-    <head>
-        <meta charset="UTF-8">
-        <style>
-            @page {{
-                size: 15.5cm 21.5cm;
-                margin: 1cm;
-            }}
-            
-            html {{
-                height: 100%;
-            }}
-            
-            body {{
-                font-family: Arial, sans-serif;
-                margin: 0;
-                padding: 0 1cm;
-                font-size: 16.5px;
-                width: 13.5cm;
-                display: flex;
-                flex-direction: column;
-                min-height: 19.5cm;
-            }}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        @page {{
+            size: 15.5cm 21.5cm;
+            margin: 1cm;
+        }}
+        
+        body {{
+            font-family: Arial, sans-serif;
+            font-size: 16px;
+        }}
 
-            .content {{
-                margin-top: 2.1cm;
-                margin-bottom: 0.1cm;
-            }}
+        table {{
+            width: 100%;
+            border-collapse: collapse;
+        }}
 
-            .patient {{
-                margin-bottom: 30px;
-                font-size: 16px;  /* Tamanho específico para dados do paciente */
-            }}
-            
-            .cpf-nascimento {{
-                display: flex;
-                flex-direction: row;
-                gap: 20px;
-                font-size: 16px;
-                margin-bottom: 5px;
-            }}
+        thead {{
+            display: table-header-group; /* Repete em cada página */
+        }}
 
-            .patient p {{
-                margin: 0;           
-                padding: 1px 0;       
-                line-height: 1.2;     
-            }}
+        tfoot {{
+            display: table-footer-group; /* Repete em cada página */
+        }}
 
-            .patient-name {{
-                font-size: 18px;  
-                font-weight: bold;  
-            }}
+        .patient {{
+            font-size: 15px;
+            padding: 0.5cm 0;
+        }}
+        
+        .cpf-nascimento {{
+            display: flex;
+            gap: 20px;
+            font-size: 15px;
+        }}
 
-            .receita-texto {{
-                font-size: 16px;
-                line-height: 1.5; /* Igual ao exames */
-            }}
+        .patient-name {{
+            font-size: 17px;  
+            font-weight: bold;  
+        }}
 
-            .med-item {{
-                margin-bottom: 0.4em;  /* Reduza de 0.6em para 0.4em para menos espaço */
-            }}
+        .receita-texto {{
+            font-size: 16px;
+            line-height: 1.5;
+        }}
 
-            /* Regras de quebra de página */
-            .page-break {{
-                page-break-before: always;
-                height: 0;
-                margin: 0;
-                border: none;
-            }}
+        .med-item {{
+            margin-bottom: 0.6em;
+            page-break-inside: avoid;
+            orphans: 3;
+            widows: 3;
+        }}
 
-            .footer {{
-                position: relative;
-                width: 100%;
-                text-align: center;
-                font-family: Arial, sans-serif;
-                font-size: 15px;
-                color: #000;
-                page-break-inside: avoid;
-                margin-top: 0.1cm;
-            }}
+        .footer-content {{
+            text-align: center;
+            font-size: 14px;
+            padding: 0.5cm 0;
+        }}
+    </style>
+</head>
+<body>
+    <table>
+        <!-- HEADER - Será repetido automaticamente -->
+        <thead>
+            <tr>
+                <td>
+                    <div class="patient">
+                        <p><span>Para:</span> <span class="patient-name"><strong>{nm_paciente}</strong></span></p>
+                        <div class="cpf-nascimento">
+                            <span><strong>CPF: {nr_cpf}</strong></span>
+                            <span><strong>Data Nascimento: {data_nascimento_formatada}</strong></span>
+                        </div>
+                    </div>
+                </td>
+            </tr>
+        </thead>
 
-            .data-footer {{
-                font-weight: bold;
-                margin-bottom: 10px; /* Alterado de 20px para 10px */
-            }}
+        <!-- FOOTER - Será repetido automaticamente -->
+        <tfoot>
+            <tr>
+                <td>
+                    <div class="footer-content">
+                        <p><strong>Curitiba, {data_formatada}</strong></p>
+                        <p><strong>IRINEU ANTUNES NETO - CRM:5199 RQE:2694</strong></p>
+                    </div>
+                </td>
+            </tr>
+        </tfoot>
 
-            .medico-footer {{
-                font-weight: bold;
-                margin-bottom: 10px;
-            }}
-        </style>
-    </head>
-    <body>
-        <div class="content">
-            <div class="patient">
-                <p style="font-style: bold;"><span>Para:</span> <span class="patient-name"><strong>{nm_paciente}</strong></span></p>
-                <div class="cpf-nascimento">
-                    <span style="font-style: bold;">CPF: <strong>{nr_cpf}</strong></span>
-                    <span style="font-style: bold;">Data Nascimento: <strong>{data_nascimento_formatada}</strong></span>
-                </div>
-            </div>
-            <div class="receita-texto">{conteudo_final}</div>
-        </div>
-        <div class="footer">
-            <p class="data-footer">Curitiba, {data_formatada}</p>
-            <br>
-            <p class="medico-footer" style="font-style: bold;">IRINEU ANTUNES NETO - CRM:5199  RQE:2694</p>
-        </div>
-    </body>
-    </html>
-    """
+        <!-- CONTEÚDO -->
+        <tbody>
+            <tr>
+                <td>
+                    <div class="receita-texto">
+                        {conteudo_medicamentos}
+                    </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</body>
+</html>
+"""
 
+    # Se houver múltiplas cópias, gerar páginas adicionais
+    if nr_copias > 1:
+        copias_html = []
+        for i in range(nr_copias):
+            if i > 0:
+                copias_html.append('<div class="page-break"></div>')
+            copias_html.append(IMPRESSAO_RECEITA)
+        
+        return "".join(copias_html)
+    
     return IMPRESSAO_RECEITA
 
 
@@ -482,7 +457,7 @@ def retornar_html_exames(exames, nm_paciente, ds_convenio, dt_nascimento, nr_cpf
 
                 .data-footer {{
                     font-weight: bold;
-                    margin-bottom: 10px; /* Alterado de 5px para 10px */
+                    margin-bottom: 10px; /* Espaço abaixo da data */
                 }}
 
                 .medico-footer {{
