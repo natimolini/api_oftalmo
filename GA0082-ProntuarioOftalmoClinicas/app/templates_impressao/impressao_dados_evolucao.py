@@ -245,7 +245,10 @@ def retornar_html_receita(receita, nm_paciente, dt_nascimento, nr_cpf, nr_copias
         
         # Montar o item formatado com a estrutura de 3 linhas
         if uso_line:
-            formatted_item += uso_line 
+            uso_line_html = uso_line.strip()
+            if "uso" in uso_line_html.lower():
+                uso_line_html = f"<strong>{uso_line_html}</strong>"
+            formatted_item += uso_line_html 
         if medicamento_line:
             if formatted_item:
                 formatted_item += "<br>" + medicamento_line
