@@ -23,6 +23,30 @@ h1 {
     overflow-y: scroll;
     display: flex;
     flex-direction: column;
+    
+    /* Barra de rolagem 60% mais larga */
+    scrollbar-width: thick; /* Para Firefox */
+    scrollbar-color: #2c8ef0 #f0f0f0;
+}
+
+/* Estilização da barra de rolagem para Webkit (Chrome, Edge, Safari) */
+.evolucao::-webkit-scrollbar {
+    width: 19.2px; /* 60% maior que o padrão de 12px */
+}
+
+.evolucao::-webkit-scrollbar-track {
+    background: #f0f0f0;
+    border-radius: 10px;
+}
+
+.evolucao::-webkit-scrollbar-thumb {
+    background: #2c8ef0;
+    border-radius: 10px;
+    border: 3px solid #f0f0f0; /* Borda para dar um efeito visual melhor */
+}
+
+.evolucao::-webkit-scrollbar-thumb:hover {
+    background: #1a4d7a;
 }
 
 .evolucao div {
@@ -487,7 +511,18 @@ td:not(:has(input[name*="eixo"]))[data-prefix="+"]::before {
         max-height: 390px !important; /* 30% maior que 300px */
     }
 
-    /* ...existing code... */
+    .botoes-acao{
+        height: 1.6rem; /* Reduzido 20%: era 2rem */
+        align-items: center;
+    }
+
+    .botoes-acao label {
+        font-size: 0.64rem; /* Reduzido 20%: era 0.8rem */
+    }
+
+    .botoes-acao div:hover label {
+        font-size: 0.88rem; /* Reduzido 20%: era 1.1rem */
+    }
 }
 
 /*Essa parece a resolução vista*/
@@ -584,7 +619,7 @@ td:not(:has(input[name*="eixo"]))[data-prefix="+"]::before {
     }
 
     .botoes-acao img {
-        width: 13%;
+        width: 10.4%; /* Reduzido 20%: era 13% */
     }
 
     .navegacao-prontuario a {
@@ -878,7 +913,7 @@ td:not(:has(input[name*="eixo"]))[data-prefix="+"]::before {
     }
     
     .botoes-acao img {
-        width: 15%;
+        width: 12%; /* Reduzido 20%: era 15% */
     }
     
     .navegacao-prontuario a {
@@ -1015,5 +1050,49 @@ td:not(:has(input[name*="eixo"]))[data-prefix="+"]::before {
         transform: translateX(2px) !important;
     }
 */
+
+/* Ajuste na barra de botões inferior */
+.botoes-acao {
+    position: fixed;
+    bottom: 0px;
+    width: 100%;
+    padding: 0.64em 0.48em; /* Reduzido 20%: era 0.8em 0.6em */
+    display: flex;
+    justify-content: space-between;
+    background-color: #fff;
+    box-shadow: 0 -4px 4px rgba(8, 3, 3, 0.1); 
+    height: 3.6em; /* Reduzido 20%: era 4.5em */
+}
+
+.botoes-acao div {
+    text-align: center;
+    flex: 1;
+    margin: 0 6.4px; /* Reduzido 20%: era 8px */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4.8px 0; /* Reduzido 20%: era 6px */
+}
+
+/* Ajuste nas imagens dos botões para centralizá-las melhor na barra mais alta */
+.botoes-acao img {
+    display: block;
+    margin: 0 auto 6.4px; /* Reduzido 20%: era 8px */
+    height: auto;
+    width: 22.4px; /* Reduzido 20%: era 28px */
+    max-height: 22.4px; /* Reduzido 20%: era 28px */
+}
+
+/* Ajuste nas labels para melhor posicionamento vertical */
+.label-botoes-acao {
+    margin-top: 0px;
+    display: block;
+    font-size: 0.72em; /* Reduzido 20%: era 0.9em */
+}
+
+.botoes-acao label{
+    font-size: 0.8em; /* Reduzido 20%: era 1em */
+}
 
 
