@@ -1056,43 +1056,43 @@ td:not(:has(input[name*="eixo"]))[data-prefix="+"]::before {
     position: fixed;
     bottom: 0px;
     width: 100%;
-    padding: 0.64em 0.48em; /* Reduzido 20%: era 0.8em 0.6em */
+    padding: 0.48em 0.36em; /* Reduzido mais 20%: era 0.64em 0.48em */
     display: flex;
     justify-content: space-between;
     background-color: #fff;
     box-shadow: 0 -4px 4px rgba(8, 3, 3, 0.1); 
-    height: 3.6em; /* Reduzido 20%: era 4.5em */
+    height: 2.88em; /* Reduzido 20%: era 3.6em */
 }
 
 .botoes-acao div {
     text-align: center;
     flex: 1;
-    margin: 0 6.4px; /* Reduzido 20%: era 8px */
+    margin: 0 5.12px; /* Reduzido 20%: era 6.4px */
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 4.8px 0; /* Reduzido 20%: era 6px */
+    padding: 3.84px 0; /* Reduzido 20%: era 4.8px */
 }
 
 /* Ajuste nas imagens dos botões para centralizá-las melhor na barra mais alta */
 .botoes-acao img {
     display: block;
-    margin: 0 auto 6.4px; /* Reduzido 20%: era 8px */
+    margin: 0 auto 5.12px; /* Reduzido 20%: era 6.4px */
     height: auto;
-    width: 22.4px; /* Reduzido 20%: era 28px */
-    max-height: 22.4px; /* Reduzido 20%: era 28px */
+    width: 17.92px; /* Reduzido 20%: era 22.4px */
+    max-height: 17.92px; /* Reduzido 20%: era 22.4px */
 }
 
 /* Ajuste nas labels para melhor posicionamento vertical */
 .label-botoes-acao {
     margin-top: 0px;
     display: block;
-    font-size: 0.72em; /* Reduzido 20%: era 0.9em */
+    font-size: 0.576em; /* Reduzido 20%: era 0.72em */
 }
 
 .botoes-acao label{
-    font-size: 0.8em; /* Reduzido 20%: era 1em */
+    font-size: 0.64em; /* Reduzido 20%: era 0.8em */
 }
 
 

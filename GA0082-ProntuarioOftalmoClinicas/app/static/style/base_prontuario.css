@@ -215,52 +215,43 @@ img {
     position: fixed;
     bottom: 0px;
     width: 100%;
-    padding: 0.8em 0.6em; 
+    padding: 0.48em 0.36em; /* Reduzido 20%: anterior era 0.8em 0.6em, depois 0.64em 0.48em */
     display: flex;
     justify-content: space-between;
     background-color: #fff;
     box-shadow: 0 -4px 4px rgba(8, 3, 3, 0.1); 
-    height: 4.5em; 
+    height: 2.88em; /* Reduzido 20%: anterior era 4.5em, depois 3.6em */
+}
+
+.botoes-acao div {
+    text-align: center;
+    flex: 1;
+    margin: 0 5.12px; /* Reduzido 20%: era 8px, depois 6.4px */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3.84px 0; /* Reduzido 20%: era 6px, depois 4.8px */
 }
 
 /* Ajuste nas imagens dos botões para centralizá-las melhor na barra mais alta */
 .botoes-acao img {
     display: block;
-    margin: 0 auto 8px;
+    margin: 0 auto 5.12px; /* Reduzido 20%: era 8px, depois 6.4px */
     height: auto;
-    width: 28px;
-    max-height: 28px;
+    width: 17.92px; /* Reduzido 20%: era 28px, depois 22.4px */
+    max-height: 17.92px; /* Reduzido 20%: era 28px, depois 22.4px */
 }
 
 /* Ajuste nas labels para melhor posicionamento vertical */
 .label-botoes-acao {
     margin-top: 0px;
     display: block;
-    font-size: 0.9em;
+    font-size: 0.576em; /* Reduzido 20%: era 0.9em, depois 0.72em */
 }
 
 .botoes-acao label{
-    font-size: 1em;
-}
-
-.botoes-acao div {
-    text-align: center;
-    flex: 1;
-    margin: 0 8px; /* Espaçamento entre os botões */
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 6px 0;
-}
-
-.botoes-acao div:hover {
-    cursor: pointer;
-}
-
-.botoes-acao div:hover label {
-    color: #1a4d7a;
-    font-size: 1.2rem; 
+    font-size: 0.64em; /* Reduzido 20%: era 1em, depois 0.8em */
 }
 
 .search-results {
@@ -424,16 +415,16 @@ img {
     }
 
     .botoes-acao{
-        height: 2rem;
+        height: 1.28rem; /* Reduzido 20%: era 1.6rem */
         align-items: center;
     }
 
     .botoes-acao label {
-        font-size: 0.8rem;
+        font-size: 0.512rem; /* Reduzido 20%: era 0.64rem */
     }
 
     .botoes-acao div:hover label {
-        font-size: 0.9rem;
+        font-size: 0.704rem; /* Reduzido 20%: era 0.88rem */
     }
 
 
@@ -468,9 +459,9 @@ img {
 }
 
 
-@media (max-width: 1320px), (max-height: 1100px){
+@media (max-width: 1320px), (max-height: 1100px) {
     .botoes-acao img {
-        width: 13%;
+        width: 8.32%; /* Reduzido 20%: era 10.4% */
     }
 
     .pencil-icon {
