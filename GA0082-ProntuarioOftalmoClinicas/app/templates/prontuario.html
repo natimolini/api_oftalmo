@@ -31,6 +31,7 @@
     <title>Prontuário Eletrônico</title>
     <link rel="stylesheet" href="../static/style/base_prontuario.css">
     <link rel="stylesheet" href="../static/style/evolucao.css">
+    <link rel="stylesheet" href="../static/style/resizable-divisor.css">
     <link rel="stylesheet" href="../static/style/exames.css">
     <link rel="stylesheet" href="../static/style/info_paciente.css">
     <link rel="stylesheet" href="../static/style/modal_observacao_oculos.css">
@@ -249,7 +250,7 @@
         </nav>
 
         <div class="container-evolucao {% if fim_consulta != None %}read-only{% endif %}">
-            <section class="evolucao">
+            <section class="evolucao painel painel-esquerdo">
                 <h1>Evolução: </h1>
                 <div>
                     <label for="">Queixa Paciente</label>
@@ -298,7 +299,10 @@
                     <button class="observacao-oculos disabled-button" disabled>...</button>
                 </div>
             </section>
-            <div class="lado-direito">
+            
+            <div class="divisor" id="divisor-redimensionavel"></div>
+            
+            <div class="lado-direito painel painel-direito">
                 <div class="section-dinamica" data-section="{{ section }}">       
                     {% if section == "oculos" %}
                         {% include "oculos.html" %}
@@ -423,6 +427,7 @@
     </script>
     <script type="module" src="../static/js/medication-management.js"></script>
     <script type="module" src="../static/js/section-dinamica.js"></script>
+    <script src="../static/js/resizable-divisor.js"></script>
         <script type="module">
         // Wait for section changes and load appropriate scripts
         document.addEventListener('sectionChanged', (event) => {
