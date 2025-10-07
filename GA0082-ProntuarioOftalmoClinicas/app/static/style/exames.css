@@ -736,12 +736,13 @@
 
 /* Make the section containing the exames module have a fixed height with scrolling */
 .section-dinamica[data-section="exames"] {
-    max-height: 85vh; /* 85% of the viewport height */
-    overflow-y: auto !important; /* Force scrollbar to the overall container */
+    max-height: calc(70vh + 15px); /* Aumentado de 5px para 15px (10px a mais) */
+    overflow-y: auto !important; /* Força barra de rolagem vertical */
+    overflow-x: hidden; /* Previne rolagem horizontal */
+    display: block;
     padding-right: 5px; /* Add padding for scrollbar */
     scrollbar-width: thin;
     scrollbar-color: #2c8ef0 #f0f0f0;
-    display: block; /* Ensure it's a block element that can scroll */
 }
 
 /* Set up internal scroll for tabela-exames only */
@@ -780,13 +781,18 @@
 /* Media query for 1024x768 resolution */
 @media (max-width: 1024px), (max-height: 768px) {
     .section-dinamica[data-section="exames"] {
-        max-height: 75vh !important;
+        max-height: calc(73.5vh + 15px) !important; /* Aumentado de 5px para 15px (10px a mais) */
+        padding-right: 10px;
     }
     
     .tabela-exames {
         height: 8rem !important;
         max-height: 8rem !important;
-        min-height: 8rem !important;
+        overflow-y: scroll !important;
+    }
+    
+    .container-tabelas {
+        height: calc(220px + 15px); /* Aumentado de 5px para 15px (10px a mais) */
     }
 }
 
@@ -853,7 +859,7 @@
 /* Ajuste para telas menores (1366px) */
 @media (max-width: 1366px) {
     .section-dinamica[data-section="exames"] {
-        max-height: 65vh;
+        max-height: calc(65vh + 15px); /* Aumentado de 5px para 15px (10px a mais) */
     }
     
     .tabela-exames {
@@ -866,7 +872,7 @@
 /* Ajuste específico para resolução 1024x768 */
 @media (max-width: 1024px), (max-height: 768px) {
     .section-dinamica[data-section="exames"] {
-        max-height: 73.5vh !important;
+        max-height: calc(73.5vh + 15px) !important; /* Aumentado de 5px para 15px (10px a mais) */
         padding-right: 10px;
     }
     
@@ -876,8 +882,8 @@
         overflow-y: scroll !important;
     }
     
-    ::-webkit-scrollbar {
-        width: 6px; /* Scrollbar mais fina para telas menores */
+    .container-tabelas {
+        height: calc(220px + 15px); /* Aumentado de 5px para 15px (10px a mais) */
     }
 }
 
