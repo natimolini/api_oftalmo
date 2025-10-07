@@ -1,4 +1,5 @@
 from datetime import datetime
+import re
 
 def format_value(value, is_axis=False):
         if not value or value == "":
@@ -219,9 +220,28 @@ def retornar_html_receita(receita, nm_paciente, dt_nascimento, nr_cpf, nr_copias
             else:
                 # Se não for uma linha especial, adicionar às instruções
                 if instrucoes_line:
-                    instrucoes_line += " " + line
+                    instrucoes_line += " " + line.strip()
                 else:
-                    instrucoes_line = line
+                    instrucoes_line = line.strip()
+
+        if instrucoes_line:
+            instrucoes_line = instrucoes_line.replace("\n", " ").strip()
+            quantidade_match = re.match(r"^([0-9]+[A-Za-z]*)\s+(.*)$", instrucoes_line)
+            if quantidade_match and medicamento_line:
+                quantidade = quantidade_match.group(1)
+                restante = quantidade_match.group(2).strip()
+
+                if quantidade.isdigit() and restante:
+                    partes_restante = restante.split(" ", 1)
+                    primeira_palavra = partes_restante[0]
+                    if primeira_palavra.isalpha() and primeira_palavra.isupper() and len(primeira_palavra) <= 4:
+                        quantidade = f"{quantidade}{primeira_palavra}"
+                        restante = partes_restante[1].strip() if len(partes_restante) > 1 else ""
+                medicamento_line = f"{medicamento_line} {quantidade}".strip()
+                instrucoes_line = restante
+
+            sentences = [s.strip() for s in re.split(r"(?<=\.)\s*", instrucoes_line) if s.strip()]
+            instrucoes_line = "<br>".join(sentences)
         
         # Montar o item formatado com a estrutura de 3 linhas
         if uso_line:
