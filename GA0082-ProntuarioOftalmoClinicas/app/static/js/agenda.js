@@ -159,37 +159,36 @@ async function atualizarAgenda() {
 
     // Criação do dicionário
     const imageDictionary = {
-        "Consulta": new Image(), //ok
-        "Retorno": new Image(), //ok
+        "Consulta": new Image(),
+        "Retorno": new Image(),
         "Retorno Cirurgia": new Image(),
-        "Resultado de Exames": new Image(), //ok
+        "Resultado de Exames": new Image(),
         "Consulta + Resultado": new Image(),
-        "OPD": new Image(), //ok
-        "Teste de Lente": new Image(), //ok
-        "YAG": new Image(), //ok
-        "Avaliação Cirurgia": new Image(), //ok
-        "Emergência": new Image(), //ok
-        "Conversar": new Image(), //ok
-        "Refração": new Image(), //ok
-        "Telefone": new Image(), //ok
-        "Ver ficha": new Image(), //ok
-        "Ver Lente": new Image(), //ok
-        "Laudo": new Image(), //ok
-        "PRK": new Image(), //ok
-        "Em Consulta": new Image(), //ok
-        "Aguardando": new Image(), //ok
-        "Normal ": new Image(), //ok
-        "Cancelada": new Image(), //ok
-        "Falta não Justificada": new Image(), //ok
-        "Falta": new Image(), //ok
-        "Falta Justificada": new Image(), //ok
-        "Confirmada": new Image(), //ok
-        "Aguardando triagem": new Image(), //ok
-        "Em triagem": new Image(), //ok
-        "Atendido": new Image(), //ok
+        "OPD": new Image(),
+        "Teste de Lente": new Image(),
+        "YAG": new Image(),
+        "Avaliação Cirurgia": new Image(),
+        "Emergência": new Image(),
+        "Conversar": new Image(),
+        "Refração": new Image(),
+        "Telefone": new Image(),
+        "Ver ficha": new Image(),
+        "Ver Lente": new Image(),
+        "Laudo": new Image(),
+        "PRK": new Image(),
+        "Em Consulta": new Image(),
+        "Aguardando": new Image(),
+        "Normal ": new Image(),
+        "Cancelada": new Image(),
+        "Falta não Justificada": new Image(),
+        "Falta": new Image(),
+        "Falta Justificada": new Image(),
+        "Confirmada": new Image(),
+        "Aguardando triagem": new Image(),
+        "Em triagem": new Image(),
+        "Atendido": new Image(),
         "Executada ": new Image()
     };
-
 
     // Carregando imagens para cada chave
     imageDictionary["Consulta"].src = "/static/img/estatisticas/adicionar.png";
@@ -207,12 +206,12 @@ async function atualizarAgenda() {
     imageDictionary["Executada "].src = "/static/img/estatisticas/aceitar.png";
     imageDictionary["Ver Lente"].src = "/static/img/estatisticas-prod/qtd_ver_lente.png";
     imageDictionary["Confirmada"].src = "/static/img/agendar.png";
-    imageDictionary["Retorno Cirurgia"].src = "/static/img/estatisticas-prod/qtd_retorno_cirurgia.png";
+    imageDictionary["Retorno Cirurgia"].src = "/static/img/pessoas.png";
     imageDictionary["Consulta + Resultado"].src = "/static/img/estatisticas-prod/qtd_consulta_resultado.png";
-    imageDictionary["OPD"].src = "/static/img/estatisticas-prod/qtd_opd.png";
+    imageDictionary["OPD"].src = "/static/img/pessoas.png";
     imageDictionary["Teste de Lente"].src = "/static/img/estatisticas-prod/qtd_teste_de_lente.png";
     imageDictionary["YAG"].src = "/static/img/estatisticas-prod/qtd_yag.png";
-    imageDictionary["Avaliação Cirurgia"].src = "/static/img/estatisticas-prod/qtd_avalicao_cirurgica.png";
+    imageDictionary["Avaliação Cirurgia"].src = "/static/img/pessoas.png";
     imageDictionary["Emergência"].src = "/static/img/estatisticas-prod/qtd_emergencia.png";
     imageDictionary["Conversar"].src = "/static/img/estatisticas-prod/qtd_conversar.png";
     imageDictionary["Refração"].src = "/static/img/estatisticas-prod/qtd_refracao.png";

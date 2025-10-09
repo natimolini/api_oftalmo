@@ -290,7 +290,11 @@ def retornar_html_receita(receita, nm_paciente, dt_nascimento, nr_cpf, nr_copias
         }}
 
         thead {{
-            display: table-header-group; /* Repete em cada página */
+            display: table-header-group;
+        }}
+        
+        thead td {{
+            padding-top: 1.2cm; /* Adiciona espaço apenas no cabeçalho */
         }}
 
         tfoot {{
