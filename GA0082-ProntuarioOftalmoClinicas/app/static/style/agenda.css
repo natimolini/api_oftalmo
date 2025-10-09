@@ -88,13 +88,15 @@ img {
 .tabela-container {
     display: flex;
     flex-direction: column;
-    height: 80% !important; 
-    margin: 0 !important;
+    height: calc(100vh - 5em -0.7em) !important; /* ← AQUI: Alterado para 0.5em */
+    max-height: calc(100vh - 5em -0.7em) !important;
+    overflow: hidden;
 }
 
 .tabela-scroll-container {
-    flex-grow: 0.5;
-    overflow: auto;
+    flex-grow: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
     border: 1px solid #ccc;
     background-color: white;
     width: 100% !important;
@@ -321,7 +323,9 @@ th {
     .tabela-container {
         display: flex;
         flex-direction: column;
-        height: calc(100vh - 10em); /* Ajustado de 12em para 10em devido ao header menor */
+        height: calc(100vh - 5.5em - -0.7em) !important; /* ← AQUI: Alterado para 0.5em */
+        max-height: calc(100vh - 5.5em - -0.7em) !important;
+        overflow: hidden;
     }
     
     .tabela-scroll-container {
@@ -367,7 +371,9 @@ th {
     .tabela-container {
         display: flex;
         flex-direction: column;
-        height: calc(102vh - 12em) !important; /* Reduzindo a altura do header */
+        height: calc(100vh - 5em - -0.7em) !important; /* ← AQUI: Alterado para 0.5em */
+        max-height: calc(100vh - 5em - -0.7em) !important;
+        overflow: hidden;
     }
     
     .tabela-scroll-container {
@@ -420,6 +426,7 @@ table#novaTabela tr:hover {
 }
 
 /* Ajuste fino para cabeçalho e rodapé */
+/*
 header {
     padding: 0 1em;
     height: 3em;
@@ -433,6 +440,7 @@ header {
 .total-agenda p, .total-agenda label {
     font-size: 1rem;
 }
+*/
 
 /* Adicionar ao final do arquivo para ter maior especificidade */
 #novaTabela th, 
