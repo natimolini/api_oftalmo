@@ -260,14 +260,12 @@ async function atualizarAgenda() {
 
                 
                 const novaTabela = document.getElementById('novaTabela');
-                novaTabela.innerHTML = ''; // Limpa a tabela existente
+                novaTabela.innerHTML = '';
 
                 data.data.forEach(linha => {
-                        // Loga a linha completa para ver todos os índices
                     console.log("Linha completa:", linha);
-
-                    // Loga os campos de tipo e status
                     console.log(`Tipo (linha[1]): ${linha[1]}, Status (linha[2]): ${linha[2]}`);
+                    
                     // Tipo (linha[1])
                     if (linha[1] === "Consulta") statistics.qtd_consultas++;
                     else if (linha[1] === "Retorno") statistics.qtd_retorno++;
@@ -304,46 +302,81 @@ async function atualizarAgenda() {
                     console.log('Estou criando a tabela de agenda')
                     const tr = document.createElement('tr');
                     tr.innerHTML = `
-                        <td>${linha[0]}</td> <!-- Hora -->
-                        <td>${linha[3]}</td> <!-- Chegada -->
-                        <td>${linha[4]}</td> <!-- T. Espera -->
-                        <td title="${linha[5] || ''}">${linha[5] || ''}</td> <!-- Nome com tooltip -->
-                        <td>${linha[6] ? linha[6] : ''} ${linha[12] ? " | "+linha[12] : ''}</td> <!-- Idade -->
-                        <td>${linha[7]}</td> <!-- Convênio -->
-                        <td title="${telefoneFiltrado}">${telefoneFiltrado}</td> <!-- Fone Celular com tooltip -->
-                        <td title="${linha[9] || ''}">${linha[9] || ''}</td> <!-- Observação com tooltip -->
+                        <td>${linha[0]}</td>
+                        <td>${linha[3]}</td>
+                        <td>${linha[4]}</td>
+                        <td title="${linha[5] || ''}">${linha[5] || ''}</td>
+                        <td>${linha[6] ? linha[6] : ''} ${linha[12] ? " | "+linha[12] : ''}</td>
+                        <td>${linha[7]}</td>
+                        <td title="${telefoneFiltrado}">${telefoneFiltrado}</td>
+                        <td title="${linha[9] || ''}">${linha[9] || ''}</td>
                         <td style="display: none;" data-nr-atendimento="${linha[10]}"></td>
                         <td style="display: none;" data-cd-pessoa-fisica="${linha[11]}"></td>
-                        `;
+                    `;
                         
+                    // Coluna Comp (Status) - apenas ícone
                     const imgCellComp = document.createElement('td');
-                    const imgElementComp = imageDictionary[linha[2]];
-                    if (imgElementComp) {
+                    let imgSrcComp = imageDictionary[linha[2]]?.src;
+                    
+                    // Se o tipo de consulta for OPD, Retorno Cirurgia ou Avaliação Cirurgia,
+                    // usar o ícone pessoas.png ao invés do ícone de status padrão
+                    if (linha[1] === "OPD" || linha[1] === "Retorno Cirurgia" || linha[1] === "Avaliação Cirurgia") {
+                        imgSrcComp = "/static/img/pessoas.png";
+                    }
+                    
+                    if (imgSrcComp) {
                         const imgCloneComp = new Image();
-                        imgCloneComp.src = imgElementComp.src;
+                        imgCloneComp.src = imgSrcComp;
                         imgCloneComp.style.maxWidth = "30px";
                         imgCloneComp.style.maxHeight = "30px";
                         imgCellComp.appendChild(imgCloneComp);
                     } else {
                         imgCellComp.textContent = '';
                     }
-                    tr.insertBefore(imgCellComp, tr.children[1]); 
+                    tr.insertBefore(imgCellComp, tr.children[1]);
 
-                    novaTabela.appendChild(tr);
-
+                    // Coluna Tipo - ícone + texto (máximo 8 caracteres visíveis)
                     const imgCellTipo = document.createElement('td');
+                    imgCellTipo.title = linha[1] || ''; // Tooltip com texto completo
+                    
                     const imgElementTipo = imageDictionary[linha[1]];
-                    console.log(linha[2])
-                    if (imgElementTipo) {
-                        const imgCloneTipo = new Image();
-                        imgCloneTipo.src = imgElementTipo.src;
-                        imgCloneTipo.style.maxWidth = "30px";
-                        imgCloneTipo.style.maxHeight = "30px";
-                        imgCellTipo.appendChild(imgCloneTipo);
-                    } else {
+                    
+                    // Se for "Livre", deixar célula vazia sem estilos de flex
+                    if (linha[1] === "Livre" || !linha[1]) {
                         imgCellTipo.textContent = '';
+                        imgCellTipo.style.width = '77px';
+                        imgCellTipo.style.maxWidth = '77px';
+                        imgCellTipo.style.minWidth = '77px';
+                    } else {
+                        // Aplicar estilos flex apenas quando houver conteúdo
+                        imgCellTipo.style.display = 'flex';
+                        imgCellTipo.style.alignItems = 'center';
+                        imgCellTipo.style.gap = '5px';
+                        imgCellTipo.style.width = '77px';
+                        imgCellTipo.style.maxWidth = '77px';
+                        imgCellTipo.style.minWidth = '77px';
+                        imgCellTipo.style.overflow = 'hidden';
+                        
+                        if (imgElementTipo) {
+                            const imgCloneTipo = new Image();
+                            imgCloneTipo.src = imgElementTipo.src;
+                            imgCloneTipo.style.maxWidth = "30px";
+                            imgCloneTipo.style.maxHeight = "30px";
+                            imgCloneTipo.style.flexShrink = "0"; // Impede que o ícone encolha
+                            imgCellTipo.appendChild(imgCloneTipo);
+                        }
+                        
+                        // Adicionar o texto do tipo (truncado visualmente)
+                        const textoTipo = document.createElement('span');
+                        textoTipo.textContent = linha[1];
+                        textoTipo.style.overflow = 'hidden';
+                        textoTipo.style.textOverflow = 'ellipsis';
+                        textoTipo.style.whiteSpace = 'nowrap';
+                        textoTipo.style.maxWidth = 'calc(100% - 35px)'; // Espaço restante após ícone e gap
+                        imgCellTipo.appendChild(textoTipo);
                     }
-                    tr.insertBefore(imgCellTipo, tr.children[1]); 
+                    
+                    tr.insertBefore(imgCellTipo, tr.children[1]);
 
                     novaTabela.appendChild(tr);
                     
@@ -368,14 +401,13 @@ async function atualizarAgenda() {
                             } else {
                                 console.log('Opening patient record:', { nrAtendimento, cdPessoaFisica });
                                 const dataSelecionada = document.getElementById('calendario').value;
-                                window.open(`/prontuario/${nrAtendimento}?cd_pessoa_fisica=${cdPessoaFisica}&data_agenda=${dataSelecionada}`, '_blank');                            }
+                                window.open(`/prontuario/${nrAtendimento}?cd_pessoa_fisica=${cdPessoaFisica}&data_agenda=${dataSelecionada}`, '_blank');
+                            }
                         } catch (error) {
                             console.error("Erro ao buscar prontuário:", error);
                             exibirMensagem("Erro ao buscar prontuário", "error");
                         }
                     });
-                    
-                    novaTabela.appendChild(tr);
                 });
 
                 // Store statistics in global variable for use by the statistics popup
