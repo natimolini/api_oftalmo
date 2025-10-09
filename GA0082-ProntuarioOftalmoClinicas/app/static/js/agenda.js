@@ -318,11 +318,8 @@ async function atualizarAgenda() {
                     const imgCellComp = document.createElement('td');
                     let imgSrcComp = imageDictionary[linha[2]]?.src;
                     
-                    // Se o tipo de consulta for OPD, Retorno Cirurgia ou Avaliação Cirurgia,
-                    // usar o ícone pessoas.png ao invés do ícone de status padrão
-                    if (linha[1] === "OPD" || linha[1] === "Retorno Cirurgia" || linha[1] === "Avaliação Cirurgia") {
-                        imgSrcComp = "/static/img/pessoas.png";
-                    }
+                    // Remover a lógica especial para OPD, Retorno Cirurgia e Avaliação Cirurgia
+                    // A coluna Comp agora sempre usa o ícone de status (linha[2])
                     
                     if (imgSrcComp) {
                         const imgCloneComp = new Image();
