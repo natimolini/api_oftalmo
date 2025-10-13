@@ -321,7 +321,7 @@ async function atualizarAgenda() {
                     // Remover a lógica especial para OPD, Retorno Cirurgia e Avaliação Cirurgia
                     // A coluna Comp agora sempre usa o ícone de status (linha[2])
                     
-                    if (linha[2] === "Aguardando") {
+                    if (linha[2] === "Aguardando" || linha[2] === "Em Consulta" || linha[2] === "Em andamento") {
                         const btnComp = document.createElement('button');
                         btnComp.className = 'btn-comp-aguardando';
                         btnComp.style.background = 'none';
@@ -330,14 +330,17 @@ async function atualizarAgenda() {
                         btnComp.title = 'Marcar como atendido';
 
                         const img = new Image();
-                        img.src = "/static/img/status-consulta/feito.png";
-                        img.alt = "Aguardando";
+                        img.src =
+                            linha[2] === "Aguardando"
+                                ? "/static/img/status-consulta/feito.png"
+                                : "/static/img/status-consulta/ematendimento.png";
+                        img.alt = linha[2];
                         img.style.maxWidth = "30px";
                         img.style.maxHeight = "30px";
                         btnComp.appendChild(img);
 
                         btnComp.onclick = async function (e) {
-                            e.stopPropagation(); // Evita que o clique propague para a linha
+                            e.stopPropagation();
                             const nrAtendimento = linha[10];
                             try {
                                 const response = await fetch(`/api/agenda/executar/${nrAtendimento}`, { method: 'POST' });
