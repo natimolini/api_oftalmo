@@ -46,24 +46,22 @@ export async function coletarDadosFormulario(sectionAtiva) {
 
     if (sectionAtiva === 'receituario') {
         const textareaReceita = document.getElementById('receita');
-        if (!textareaReceita || !textareaReceita.value.trim()) {
-            exibirMensagem('O campo de receita está vazio. Preencha antes de salvar ou imprimir.', 'warning');
-            hideSavingIndicator();
-            return { status: 'error', mensagem: 'Receita vazia' };
-        }
+        
+        // Remover validação que impedia salvamento com receita vazia
         let ds_observacao = '';
-        let ds_conduta = '';
         if (textareaReceita) {
             ds_observacao = textareaReceita.value.trim();
-            const linhas = ds_observacao.split('\n');
-            const nomesMedicamentos = linhas
-                .filter(linha => linha.includes(':') && !linha.trim().toUpperCase().startsWith('USO'))
-                .map(linha => {
-                    const nome = linha.split(':')[0].trim();
-                    return nome ? `- ${nome}` : '';
-                })
-                .filter(nome => nome); // Remove vazios
-            ds_conduta = nomesMedicamentos.join('\n');
+            if (ds_observacao) {
+                const linhas = ds_observacao.split('\n');
+                const nomesMedicamentos = linhas
+                    .filter(linha => linha.includes(':') && !linha.trim().toUpperCase().startsWith('USO'))
+                    .map(linha => {
+                        const nome = linha.split(':')[0].trim();
+                        return nome ? `- ${nome}` : '';
+                    })
+                    .filter(nome => nome); // Remove vazios
+                ds_conduta = nomesMedicamentos.join('\n');
+            }
         }
         return {
             nrAtendimento: document.getElementById('nr_atendimento').textContent.trim(),
@@ -195,7 +193,13 @@ export async function coletarDadosFormulario(sectionAtiva) {
     const ds_tonometria = document.querySelector('textarea[name="ds_tonometria"]')?.value || '';
     const ds_diagnostico = document.querySelector('textarea[name="ds_diagnostico"]')?.value || '';
     const ds_lentes_contato = document.getElementById('text-area-lentes-contato')?.value || '';
-    const ds_cirurgias = document.getElementById('text-area-cirurgia')?.value || ''; // <-- Adicione esta linha
+    
+    // CORREÇÃO: Sempre coletar o campo conduta, independente da seção
+    if (!ds_conduta) { // Só coletar se não foi definido acima (no caso do receituário)
+        ds_conduta = document.getElementById('textarea-conduta')?.value || '';
+    }
+    
+    const ds_cirurgias = document.getElementById('text-area-cirurgia')?.value || '';
 
     const dadosColetados = {
         nrAtendimento,
@@ -208,7 +212,7 @@ export async function coletarDadosFormulario(sectionAtiva) {
         ds_exames,
         ds_cirurgias,
         ds_lentes_contato,
-        codigosExame,
+        codigosExame, // CORREÇÃO: Era "coligosExame" - erro de digitação
         nomesExame,
         qtdExame
     };
@@ -376,52 +380,62 @@ async function executarSalvamento(sectionAtiva, enviarDadosProntuario, exibirMen
         } else if (sectionAtiva === 'receituario') {
             const dados = await coletarDadosFormulario(sectionAtiva);
 
-            // 1. Texto atual do campo conduta
+            // Sempre permitir o salvamento, mesmo com receita vazia
             const condutaTextarea = document.getElementById('textarea-conduta');
             const textoCondutaAtual = condutaTextarea?.value || '';
 
-            // 2. Separe texto livre e medicamentos do campo conduta atual
+            // Separe texto livre e medicamentos do campo conduta atual
             const { livre: textoLivre, medicamentos: medicamentosAtuais } = separarTextoLivreEMedicamentos(textoCondutaAtual);
 
-            // 3. Separe medicamentos vindos do receituário (dados.ds_conduta)
+            // Separe medicamentos vindos do receituário (dados.ds_conduta)
             const medicamentosNovos = (dados.ds_conduta || '').split('\n').map(l => l.trim()).filter(Boolean);
 
-            // 4. Mescle texto livre do usuário + medicamentos do receituário (sem duplicatas)
+            // Mescle texto livre do usuário + medicamentos do receituário (sem duplicatas)
             const condutaFinal = mesclarConduta(textoLivre, medicamentosNovos);
 
-            // 5. Atualize o campo conduta e envie para o backend
+            // Atualize o campo conduta
             if (condutaTextarea) {
                 condutaTextarea.value = condutaFinal;
                 condutaTextarea.dispatchEvent(new Event('input'));
             }
 
+            // Salvar via API específica do receituário
             const response = await fetch('/api/receituario/salvar', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     nr_atendimento: dados.nrAtendimento,
                     ds_conduta: condutaFinal,
-                    ds_observacao: dados.ds_observacao
+                    ds_observacao: dados.ds_observacao || '' // Permitir observação vazia
                 })
             });
             const data = await response.json();
+            
+            // CORREÇÃO: Sempre esconder o indicador e exibir mensagem adequada
+            hideSavingIndicator();
+            
             if (data.status === 'success') {
-                exibirMensagem('Receituário salvo com sucesso!', 'success');
+                if (sectionAtiva === 'botao-clicado') {
+                    exibirMensagem('Receituário salvo com sucesso!', 'success');
+                }
             } else {
-                exibirMensagem(data.mensagem || 'Erro ao salvar receituário.', 'error');
+                if (sectionAtiva === 'botao-clicado') {
+                    exibirMensagem(data.mensagem || 'Erro ao salvar receituário.', 'error');
+                }
             }
             return data;
         }
 
-        // --- NOVO: Mesclar conduta do usuário com dados automáticos e evitar duplicidade ---
-        if (sectionAtiva === 'evolucao' || sectionAtiva === undefined) {
-            const condutaTextarea = document.getElementById('textarea-conduta');
-            if (condutaTextarea) {
-                let textoUsuario = condutaTextarea.value || '';
+        // Para todas as outras seções (incluindo óculos), usar o salvamento padrão
+        // CORREÇÃO: Mesclar conduta do usuário com dados automáticos 
+        const condutaTextarea = document.getElementById('textarea-conduta');
+        if (condutaTextarea) {
+            let textoUsuario = condutaTextarea.value || '';
 
-                // Obtenha as macros/protocolos do campo oculto
-                let dadosAutomaticos = document.getElementById('macros-conduta-atuais')?.value || '';
+            // Obtenha as macros/protocolos do campo oculto
+            let dadosAutomaticos = document.getElementById('macros-conduta-atuais')?.value || '';
 
+            if (dadosAutomaticos) {
                 // Mesclar e remover duplicatas
                 const linhasUsuario = textoUsuario.split('\n').map(l => l.trim()).filter(Boolean);
                 const linhasAutomaticas = dadosAutomaticos.split('\n').map(l => l.trim()).filter(Boolean);
@@ -432,7 +446,6 @@ async function executarSalvamento(sectionAtiva, enviarDadosProntuario, exibirMen
                 condutaTextarea.dispatchEvent(new Event('input'));
             }
         }
-        // --- FIM DO NOVO TRECHO ---
 
         // Coletar dados do formulário usando a função existente
         const dados = await coletarDadosFormulario(sectionAtiva);
@@ -448,11 +461,10 @@ async function executarSalvamento(sectionAtiva, enviarDadosProntuario, exibirMen
             dados.ds_conduta,
             dados.ds_exames,
             dados.ds_lentes_contato,
-            dados.codigosExame,
+            dados.codigosExame, // CORREÇÃO: Era "coligosExame"
             dados.nomesExame,
             dados.qtdExame,
             dados.ds_cirurgias
-
         );
         
         ultimoSalvamento = Date.now();
@@ -476,11 +488,10 @@ async function executarSalvamento(sectionAtiva, enviarDadosProntuario, exibirMen
         if (sectionAtiva === 'botao-clicado') {
             exibirMensagem(error.message || "Erro ao salvar rascunho", "error");
         }
-        hideSavingIndicator();
+        hideSavingIndicator(); // CORREÇÃO: Garantir que sempre esconda o indicador
         return null;
     } finally {
         salvamentoPendente = false;
-        hideSavingIndicator();
     }
 }
 

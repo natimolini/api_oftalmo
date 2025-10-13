@@ -1683,16 +1683,16 @@ from app.oracledb.insert_update_dados import conduta
 async def salvar_receituario(request: Request):
     dados = await request.json()
     nr_atendimento = dados.get("nr_atendimento")
-    ds_conduta = dados.get("ds_conduta")
-    ds_observacao = dados.get("ds_observacao")
+    ds_conduta = dados.get("ds_conduta", "")  # Permitir vazio
+    ds_observacao = dados.get("ds_observacao", "")  # Permitir vazio
     nm_usuario = request.session.get("nm_usuario")
     cd_medico = request.session.get("cd_pessoa_fisica")  
 
     if not nr_atendimento or not nm_usuario:
         return JSONResponse(content={"status": "error", "mensagem": "Dados obrigatórios não informados."}, status_code=400)
 
-    if not ds_observacao or not ds_observacao.strip():
-        return JSONResponse(content={"status": "error", "mensagem": "Receita vazia. Não é possível salvar."}, status_code=400)
+    # CORREÇÃO: Remover validação que impedia salvar receita vazia
+    # Agora permite salvar mesmo com observação vazia
 
     select_nr_seq_conduta = conduta.select_nr_seq_conduta(nr_atendimento)
     if not select_nr_seq_conduta:
@@ -1705,7 +1705,7 @@ async def salvar_receituario(request: Request):
     conduta.update_conduta(nr_seq_conduta, ds_conduta, nm_usuario)
     conduta.update_observacao_conduta(nr_seq_conduta, ds_observacao, nm_usuario)
 
-    return JSONResponse(content={"status": "success", "mensagem": "Receituário salvo com sucesso."}, status_code=200)
+    return JSONResponse(content={"status": "success", "mensagem": "Dados salvos com sucesso."}, status_code=200)
 
 @app.get("/api/receituario/observacao/{nr_atendimento}")
 async def get_receituario_observacao(nr_atendimento: str):
