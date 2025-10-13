@@ -38,3 +38,18 @@ def update_finalizar_consulta(nr_atendimento):
     except Exception as e:
         print(f"Ocorreu um erro ao executar o update update_finalizar_consulta: {e}")
         return None
+
+
+def update_status_agenda_executada(nr_atendimento):
+    query = """
+    UPDATE agenda_consulta
+    SET dt_atendido = SYSDATE,
+        ie_status_agenda = 'E'
+    WHERE nr_atendimento = :nr_atendimento
+    """
+    params = {'nr_atendimento': nr_atendimento}
+    try:
+        return oraconn.execute_update(query, params)
+    except Exception as e:
+        print(f"Erro ao atualizar status agenda: {e}")
+        return None

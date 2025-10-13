@@ -1790,3 +1790,17 @@ def formatar_conteudo_consulta(consulta):
     texto = "\n\n".join(partes)
     texto = tratar_html_popup(texto)
     return "\n\n".join(partes)
+
+@app.post("/api/agenda/executar/{nr_atendimento}")
+async def executar_agenda(request: Request, nr_atendimento: int):
+    cd_medico = request.session.get("cd_pessoa_fisica")
+    if not cd_medico:
+        return RedirectResponse("/login", status_code=302)
+    try:
+        resultado = consulta.update_status_agenda_executada(nr_atendimento)
+        if resultado:
+            return JSONResponse({"mensagem": "Status da agenda alterado para Executada."}, status_code=200)
+        else:
+            return JSONResponse({"mensagem": "Falha ao atualizar status."}, status_code=500)
+    except Exception as e:
+        return JSONResponse({"mensagem": f"Erro: {str(e)}"}, status_code=500)

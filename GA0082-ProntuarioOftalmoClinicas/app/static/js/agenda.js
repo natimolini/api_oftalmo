@@ -321,14 +321,50 @@ async function atualizarAgenda() {
                     // Remover a lógica especial para OPD, Retorno Cirurgia e Avaliação Cirurgia
                     // A coluna Comp agora sempre usa o ícone de status (linha[2])
                     
-                    if (imgSrcComp) {
-                        const imgCloneComp = new Image();
-                        imgCloneComp.src = imgSrcComp;
-                        imgCloneComp.style.maxWidth = "30px";
-                        imgCloneComp.style.maxHeight = "30px";
-                        imgCellComp.appendChild(imgCloneComp);
+                    if (linha[2] === "Aguardando") {
+                        const btnComp = document.createElement('button');
+                        btnComp.className = 'btn-comp-aguardando';
+                        btnComp.style.background = 'none';
+                        btnComp.style.border = 'none';
+                        btnComp.style.cursor = 'pointer';
+                        btnComp.title = 'Marcar como atendido';
+
+                        const img = new Image();
+                        img.src = "/static/img/status-consulta/feito.png";
+                        img.alt = "Aguardando";
+                        img.style.maxWidth = "30px";
+                        img.style.maxHeight = "30px";
+                        btnComp.appendChild(img);
+
+                        btnComp.onclick = async function (e) {
+                            e.stopPropagation(); // Evita que o clique propague para a linha
+                            const nrAtendimento = linha[10];
+                            try {
+                                const response = await fetch(`/api/agenda/executar/${nrAtendimento}`, { method: 'POST' });
+                                if (response.ok) {
+                                    img.src = "/static/img/status-consulta/botao-ok.png";
+                                    img.alt = "Atendido";
+                                    btnComp.disabled = true;
+                                    btnComp.title = "Atendido";
+                                } else {
+                                    alert("Erro ao marcar como atendido.");
+                                }
+                            } catch (e) {
+                                alert("Erro de conexão ao marcar como atendido.");
+                            }
+                        };
+
+                        imgCellComp.appendChild(btnComp);
                     } else {
-                        imgCellComp.textContent = '';
+                        if (imgSrcComp) {
+                            const imgCloneComp = new Image();
+                            imgCloneComp.src = imgSrcComp;
+                            imgCloneComp.style.maxWidth = "30px";
+                            imgCloneComp.style.maxHeight = "30px";
+                            imgCellComp.appendChild(imgCloneComp);
+                        } else {
+                            imgCellComp.textContent = '';
+                        }
                     }
                     tr.insertBefore(imgCellComp, tr.children[1]);
 
@@ -377,7 +413,10 @@ async function atualizarAgenda() {
 
                     novaTabela.appendChild(tr);
                     
-                    tr.addEventListener('click', async function() {
+                    tr.addEventListener('click', async function(event) {
+                        // Se o clique foi no botão de status, não abre o prontuário
+                        if (event.target.closest('.btn-comp-aguardando')) return;
+
                         const nrAtendimento = this.querySelector('td[data-nr-atendimento]').getAttribute('data-nr-atendimento');
                         const cdPessoaFisica = this.querySelector('td[data-cd-pessoa-fisica]').getAttribute('data-cd-pessoa-fisica');
                     
