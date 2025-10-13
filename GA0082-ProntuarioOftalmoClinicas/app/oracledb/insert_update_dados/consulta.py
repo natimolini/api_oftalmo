@@ -53,3 +53,18 @@ def update_status_agenda_executada(nr_atendimento):
     except Exception as e:
         print(f"Erro ao atualizar status agenda: {e}")
         return None
+
+
+def update_status_agenda_em_andamento(nr_atendimento):
+    query = """
+    UPDATE agenda_consulta
+    SET dt_atendido = SYSDATE,
+        ie_status_agenda = 'O'
+    WHERE nr_atendimento = :nr_atendimento
+    """
+    params = {'nr_atendimento': nr_atendimento}
+    try:
+        return oraconn.execute_update(query, params)
+    except Exception as e:
+        print(f"Erro ao atualizar status para Em andamento: {e}")
+        return None

@@ -1804,3 +1804,17 @@ async def executar_agenda(request: Request, nr_atendimento: int):
             return JSONResponse({"mensagem": "Falha ao atualizar status."}, status_code=500)
     except Exception as e:
         return JSONResponse({"mensagem": f"Erro: {str(e)}"}, status_code=500)
+
+@app.post("/api/agenda/em_andamento/{nr_atendimento}")
+async def agenda_em_andamento(request: Request, nr_atendimento: int):
+    cd_medico = request.session.get("cd_pessoa_fisica")
+    if not cd_medico:
+        return RedirectResponse("/login", status_code=302)
+    try:
+        resultado = consulta.update_status_agenda_em_andamento(nr_atendimento)
+        if resultado:
+            return JSONResponse({"mensagem": "Status alterado para Em andamento."}, status_code=200)
+        else:
+            return JSONResponse({"mensagem": "Falha ao atualizar status."}, status_code=500)
+    except Exception as e:
+        return JSONResponse({"mensagem": f"Erro: {str(e)}"}, status_code=500)

@@ -358,6 +358,40 @@ async function atualizarAgenda() {
                         };
 
                         imgCellComp.appendChild(btnComp);
+                    } else if (linha[2] === "Executada ") {
+                        const btnComp = document.createElement('button');
+                        btnComp.className = 'btn-comp-executada';
+                        btnComp.style.background = 'none';
+                        btnComp.style.border = 'none';
+                        btnComp.style.cursor = 'pointer';
+                        btnComp.title = 'Voltar para aguardando';
+
+                        const img = new Image();
+                        img.src = "/static/img/estatisticas/aceitar.png"; // ícone Executada
+                        img.alt = "Executada";
+                        img.style.maxWidth = "30px";
+                        img.style.maxHeight = "30px";
+                        btnComp.appendChild(img);
+
+                        btnComp.onclick = async function (e) {
+                            e.stopPropagation();
+                            const nrAtendimento = linha[10];
+                            try {
+                                const response = await fetch(`/api/agenda/em_andamento/${nrAtendimento}`, { method: 'POST' });
+                                if (response.ok) {
+                                    img.src = "/static/img/status-consulta/feito.png"; // ícone Aguardando
+                                    img.alt = "Aguardando";
+                                    btnComp.title = "Marcar como atendido";
+                                    // Opcional: atualizar status localmente
+                                } else {
+                                    alert("Erro ao voltar para aguardando.");
+                                }
+                            } catch (e) {
+                                alert("Erro de conexão ao voltar para aguardando.");
+                            }
+                        };
+
+                        imgCellComp.appendChild(btnComp);
                     } else {
                         if (imgSrcComp) {
                             const imgCloneComp = new Image();
