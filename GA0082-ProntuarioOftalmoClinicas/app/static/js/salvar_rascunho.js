@@ -90,7 +90,7 @@ export async function coletarDadosFormulario(sectionAtiva) {
                 if (Object.values(dynamicFields).some(value => value)) {
                     oculosData.push(" Óculos: ");
                     const { od_esf, od_cil, od_eixo, oe_esf, oe_cil, oe_eixo, adicao } = dynamicFields;
-                    const replaceDot = (value) => value.replace('.', ',');
+                    const replaceDot = (value) => String(value).replace('.', ',');
 
                     if (od_esf || od_cil || od_eixo) {
                         let od = " OD:";
@@ -232,8 +232,12 @@ export async function coletarDadosFormulario(sectionAtiva) {
  */
 function positiveSimbol(value) {
     if (!value) return '';
-    const num = parseFloat(value);
-    return !isNaN(num) ? (num > 0 ? `+${num.toFixed(2)}` : num.toFixed(2)) : '';
+    // Troca vírgula por ponto antes de parseFloat
+    const num = parseFloat(String(value).replace(',', '.'));
+    if (isNaN(num)) return value;
+    // Formata sempre com duas casas e vírgula
+    let formatted = num.toFixed(2).replace('.', ',');
+    return num < 0 ? formatted : `+${formatted}`;
 }
 
 /**
@@ -507,3 +511,30 @@ function reloadPage() {
         location.reload();
     }, 500);
 }
+
+function parseInputValue(val) {
+    // Converte string tipo "+1,50" ou "-23,25" para número corretamente
+    if (!val) return '';
+    let clean = val.replace(',', '.').replace(/[^\d\.\-+]/g, '');
+    let num = parseFloat(clean);
+    if (isNaN(num)) return val; // Se não for número, retorna original
+    return num;
+}
+
+function formatValue(val) {
+    // Formata número para string com vírgula e sinal
+    if (val === '' || val === null || val === undefined) return '';
+    let num = typeof val === 'string' ? parseInputValue(val) : val;
+    if (isNaN(num)) return val;
+    let formatted = num.toFixed(2).replace('.', ',');
+    return num < 0 ? formatted : `+${formatted}`;
+}
+
+// Exemplo de uso ao montar o campo de refração:
+let od_esf = formatValue(document.querySelector('input[name="vl_od_pl_ard_esf"]').value);
+let od_cil = formatValue(document.querySelector('input[name="vl_od_pl_ard_cil"]').value);
+let od_eixo = formatValue(document.querySelector('input[name="vl_od_pl_ard_eixo"]').value);
+let oe_esf = formatValue(document.querySelector('input[name="vl_oe_pl_ard_esf"]').value);
+let oe_cil = formatValue(document.querySelector('input[name="vl_oe_pl_ard_cil"]').value);
+let oe_eixo = formatValue(document.querySelector('input[name="vl_oe_pl_ard_eixo"]').value);
+let adicao = formatValue(document.querySelector('input[name="vl_adicao"]').value);
