@@ -244,7 +244,8 @@ def processar_item_receita(item):
         # USO na mesma linha do hífen
         html_parts.append(f'<div class="med-item">- <span class="uso-linha">{uso_line}</span>')
     else:
-        html_parts.append('<div class="med-item">- ')
+        # Sem USO: não adiciona o hífen
+        html_parts.append('<div class="med-item">')
     
     if medicamento_line:
         html_parts.append(f'<span class="medicamento-linha">{medicamento_line}</span>')
