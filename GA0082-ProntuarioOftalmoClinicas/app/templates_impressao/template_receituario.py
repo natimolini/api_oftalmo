@@ -17,6 +17,7 @@ def gerar_footer(data_formatada):
     return f"""
     <div class="page-footer">
         <p><strong>Curitiba, {data_formatada}</strong></p>
+        <br>
         <p><strong>IRINEU ANTUNES NETO - CRM:5199 RQE:2694</strong></p>
     </div>
     """
