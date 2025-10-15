@@ -30,7 +30,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!historico || !historico.length) {
             return `<div>Nenhum histórico encontrado para ${nmPaciente}.</div>`;
         }
-        return historico.map(item => `
+        // Filtra itens cujo conteúdo é vazio, nulo, undefined ou "Sem informações"
+        const historicoFiltrado = historico.filter(item => {
+            const conteudo = (item.conteudo ?? item.ds_observacao ?? '').trim();
+            return conteudo && conteudo !== 'Sem informações';
+        });
+        if (!historicoFiltrado.length) {
+            return `<div>Nenhum histórico encontrado para ${nmPaciente}.</div>`;
+        }
+        return historicoFiltrado.map(item => `
             <div class="historico-bloco">
                 <div style="font-weight:bold; color:#2c8ef0; margin-bottom:4px;">
                     ${item.data_consulta} - ${item.tipo === 'antiga' ? 'Consulta Antiga' : 'Consulta'}
@@ -41,7 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div>
                     <strong>Conteúdo:</strong><br>
                     <div style="white-space:pre-line; background:#fff; border-radius:6px; border:1px solid #e0e0e0; padding:10px;">
-                        ${item.conteudo || item.ds_observacao || 'Sem informações'}
+                        ${item.conteudo ?? item.ds_observacao ?? 'Sem informações'}
                     </div>
                 </div>
             </div>
