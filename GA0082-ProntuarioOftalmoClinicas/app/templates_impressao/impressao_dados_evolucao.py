@@ -1,5 +1,13 @@
 from datetime import datetime
 import re
+from app.templates_impressao.template_receituario import (
+    gerar_estrutura_pagina,
+    processar_item_receita
+)
+from app.templates_impressao.template_exames import (
+    gerar_estrutura_pagina_exames,
+    processar_lista_exames
+)
 
 def format_value(value, is_axis=False):
         if not value or value == "":
@@ -189,340 +197,71 @@ def retornar_html_oculos(nr_atendimento, vl_od_pl_ard_esf, vl_od_pl_ard_cil, vl_
 
 
 def retornar_html_receita(receita, nm_paciente, dt_nascimento, nr_cpf, nr_copias=1):
+    """
+    Gera HTML de receita usando template modular
+    """
     # Dividir a receita em itens individuais
     itens_receita = [item.strip() for item in receita.split('\n\n') if item.strip()]
     
+    # Formatar dados
     data_atual = datetime.now()
     data_formatada = data_atual.strftime("%d de %B de %Y")
     data_nascimento_formatada = formatar_data(dt_nascimento)
     
-    # Processar cada item com a nova formatação de 3 linhas
+    # Processar cada item da receita
     formatted_items = []
     for item in itens_receita:
-        # Separar o item em linhas
-        lines = item.split("\n")
-        formatted_item = ""
-        
-        # Primeira linha: Tipo de uso (USO: ...)
-        uso_line = ""
-        medicamento_line = ""
-        instrucoes_line = ""
-        
-        for line in lines:
-            if line.startswith("USO:") or line.startswith("=> USO"):
-                uso_line = line
-            elif ":" in line and not line.startswith("USO:") and not line.startswith("=> USO"):
-                # Separar o nome do medicamento das instruções
-                parts = line.split(":", 1)
-                if len(parts) == 2:
-                    medicamento_line = parts[0].strip() + ":"
-                    instrucoes_line = parts[1].strip()
-            else:
-                # Se não for uma linha especial, adicionar às instruções
-                if instrucoes_line:
-                    instrucoes_line += " " + line.strip()
-                else:
-                    instrucoes_line = line.strip()
-
-        if instrucoes_line:
-            instrucoes_line = instrucoes_line.replace("\n", " ").strip()
-            quantidade_match = re.match(r"^([0-9]+[A-Za-z]*)\s+(.*)$", instrucoes_line)
-            if quantidade_match and medicamento_line:
-                quantidade = quantidade_match.group(1)
-                restante = quantidade_match.group(2).strip()
-
-                if quantidade.isdigit() and restante:
-                    partes_restante = restante.split(" ", 1)
-                    primeira_palavra = partes_restante[0]
-                    if primeira_palavra.isalpha() and primeira_palavra.isupper() and len(primeira_palavra) <= 4:
-                        quantidade = f"{quantidade}{primeira_palavra}"
-                        restante = partes_restante[1].strip() if len(partes_restante) > 1 else ""
-                medicamento_line = f"{medicamento_line} {quantidade}".strip()
-                instrucoes_line = restante
-
-            sentences = [s.strip() for s in re.split(r"(?<=\.)\s*", instrucoes_line) if s.strip()]
-            instrucoes_line = "<br>".join(sentences)
-        
-        # Montar o item formatado com a estrutura de 3 linhas
-        if uso_line:
-            uso_line_html = uso_line.strip()
-            if "uso" in uso_line_html.lower():
-                uso_line_html = f"<strong>{uso_line_html}</strong>"
-            formatted_item += uso_line_html 
-        if medicamento_line:
-            if formatted_item:
-                formatted_item += "<br>" + medicamento_line
-            else:
-                formatted_item = medicamento_line
-        if instrucoes_line:
-            if formatted_item:
-                formatted_item += "<br>" + instrucoes_line
-            else:
-                formatted_item = instrucoes_line
-                
-        # Adicionar o item formatado à lista de itens
-        if formatted_item:
-            formatted_items.append(f'<div class="med-item">- {formatted_item}</div>')
+        item_html = processar_item_receita(item)
+        if item_html:
+            formatted_items.append(item_html)
     
     # Juntar todos os itens
     conteudo_medicamentos = "".join(formatted_items)
     
-    # Gerar o HTML completo com suporte a header/footer em todas as páginas
-    IMPRESSAO_RECEITA = f"""
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-    <meta charset="UTF-8">
-    <style>
-        @page {{
-            size: 15.5cm 21.5cm;
-            margin: 1cm;
-        }}
-        
-        body {{
-            font-family: Arial, sans-serif;
-            font-size: 16px;
-        }}
-
-        table {{
-            width: 100%;
-            border-collapse: collapse;
-        }}
-
-        thead {{
-            display: table-header-group;
-        }}
-        
-        thead td {{
-            padding-top: 1.2cm; /* Adiciona espaço apenas no cabeçalho */
-        }}
-
-        tfoot {{
-            display: table-footer-group; /* Repete em cada página */
-        }}
-
-        .patient {{
-            font-size: 15px;
-            padding: 0.5cm 0;
-        }}
-        
-        .cpf-nascimento {{
-            display: flex;
-            gap: 20px;
-            font-size: 15px;
-        }}
-
-        .patient-name {{
-            font-size: 17px;  
-            font-weight: bold;  
-        }}
-
-        .receita-texto {{
-            font-size: 16px;
-            line-height: 1.5;
-        }}
-
-        .med-item {{
-            margin-bottom: 0.6em;
-            page-break-inside: avoid;
-            orphans: 3;
-            widows: 3;
-        }}
-
-        .footer-content {{
-            text-align: center;
-            font-size: 14px;
-            padding: 0.5cm 0;
-        }}
-    </style>
-</head>
-<body>
-    <table>
-        <!-- HEADER - Será repetido automaticamente -->
-        <thead>
-            <tr>
-                <td>
-                    <div class="patient">
-                        <p><span>Para:</span> <span class="patient-name"><strong>{nm_paciente}</strong></span></p>
-                        <div class="cpf-nascimento">
-                            <span><strong>CPF: {nr_cpf}</strong></span>
-                            <span><strong>Data Nascimento: {data_nascimento_formatada}</strong></span>
-                        </div>
-                    </div>
-                </td>
-            </tr>
-        </thead>
-
-        <!-- FOOTER - Será repetido automaticamente -->
-        <tfoot>
-            <tr>
-                <td>
-                    <div class="footer-content">
-                        <p><strong>Curitiba, {data_formatada}</strong></p>
-                        <p><strong>IRINEU ANTUNES NETO - CRM:5199 RQE:2694</strong></p>
-                    </div>
-                </td>
-            </tr>
-        </tfoot>
-
-        <!-- CONTEÚDO -->
-        <tbody>
-            <tr>
-                <td>
-                    <div class="receita-texto">
-                        {conteudo_medicamentos}
-                    </div>
-                </td>
-            </tr>
-        </tbody>
-    </table>
-</body>
-</html>
-"""
-
-    # Se houver múltiplas cópias, gerar páginas adicionais
+    # Gerar HTML usando o template modular
+    html_receita = gerar_estrutura_pagina(
+        conteudo_medicamentos,
+        nm_paciente,
+        nr_cpf,
+        data_nascimento_formatada,
+        data_formatada
+    )
+    
+    # Tratar múltiplas cópias se necessário
     if nr_copias > 1:
         copias_html = []
         for i in range(nr_copias):
             if i > 0:
-                copias_html.append('<div class="page-break"></div>')
-            copias_html.append(IMPRESSAO_RECEITA)
-        
+                copias_html.append('<div style="page-break-before: always;"></div>')
+            copias_html.append(html_receita)
         return "".join(copias_html)
     
-    return IMPRESSAO_RECEITA
+    return html_receita
 
 
 def retornar_html_exames(exames, nm_paciente, ds_convenio, dt_nascimento, nr_cpf):
-    linhas = exames.split('\n')
-    exames_processados = []
-    for linha in linhas:
-        if ' - ' in linha:
-            partes = linha.split(' - ', 1)
-            exames_processados.append(partes[1].strip())
-        else:
-            exames_processados.append(linha.strip())
-    exames_formatada = "<br>".join(exames_processados)
+    """
+    Gera HTML de exames usando template modular
+    """
+    # Formatar dados
     data_atual = datetime.now()
     data_formatada = data_atual.strftime("%d de %B de %Y")
-
     data_nascimento_formatada = formatar_data(dt_nascimento)
-
-    IMPRESSAO_EXAMES = f"""
-        <!DOCTYPE html>
-        <html lang="pt-BR">
-        <head>
-            <meta charset="UTF-8">
-            <style>
-                @page {{
-                    size: 15.5cm 21.5cm;
-                    margin: 1cm;
-                }}
-                
-                html {{
-                    height: 100%;
-                }}
-                
-                body {{
-                    font-family: Arial, sans-serif;
-                    margin: 0;
-                    padding: 0 1cm;
-                    font-size: 17px;  /* Tamanho de fonte aumentado */
-                    width: 13.5cm;
-                    display: flex;
-                    flex-direction: column;
-                    min-height: 19.5cm;
-                }}
-
-                .content {{
-                    margin-top: 2cm;
-                    margin-bottom: 0.1cm;
-                }}
-
-                .patient {{
-                    margin-bottom: 30px;
-                    font-size: 16px;  /* Tamanho específico para dados do paciente */
-                }}
-
-                .cpf-nascimento {{
-                    display: flex;
-                    flex-direction: row;
-                    gap: 20px;
-                    font-size: 16px;
-                    margin-bottom: 5px;
-                }}
-
-                .patient p {{
-                    margin: 0;           
-                    padding: 1px 0;       
-                    line-height: 1.2;     
-                }}
-
-                .patient-name {{
-                    font-size: 18px;  
-                    font-weight: bold;  
-                }}
-
-                #espaco-pdf {{
-                    opacity: 0;
-                }}
-                
-                p {{
-                    line-height: 1.5;  /* Espaçamento entre linhas para melhor legibilidade */
-                }}
-
-                .footer {{
-                    position: relative;
-                    width: 100%;
-                    text-align: center;
-                    font-family: Arial, sans-serif;
-                    font-size: 15px;
-                    color: #000;
-                    page-break-inside: avoid;
-                    margin-top: 0.1cm;
-                }}
-
-                .data-footer {{
-                    font-weight: bold;
-                    margin-bottom: 10px; /* Espaço abaixo da data */
-                }}
-
-                .medico-footer {{
-                    font-weight: bold;
-                    margin-bottom: 10px;
-                }}
-
-                .footer a {{
-                    color: #0056A7;
-                    text-decoration: none;
-                }}
-            </style>
-        </head>
-        <body>
-            <div class="content">
-                <h3>SOLICITAÇÃO EXAMES</h3>
-
-                <div class="patient">
-                    <p style="font-style: bold;"><span>Para:</span> <span class="patient-name"><strong>{nm_paciente}</strong></span></p>
-                    <p style="font-style: bold;">Convênio: <strong>{ds_convenio}</strong></p>
-                    <div class="cpf-nascimento">
-                        <span style="font-style: bold;">CPF: <strong>{nr_cpf}</strong></span>
-                        <span style="font-style: bold;">Data Nascimento: <strong>{data_nascimento_formatada}</strong></span>
-                    </div>
-                </div>
-                <h3 style="margin-bottom:0;">EXAMES:</h3>
-                <hr style="margin-top:0;margin-bottom:0;border:0;border-top:1px solid #C0C0C0;">
-                <p style="margin-top:0; font-size:16px;">{exames_formatada}</p>
-            </div>
-        <div class="footer">
-            <p class="data-footer">Curitiba, {data_formatada}</p>
-            <br>
-            <p class="medico-footer" style="font-style: bold;">IRINEU ANTUNES NETO - CRM:5199  RQE:2694</p>
-        </div>
-        </body>
-        </html>
-        """
-    return IMPRESSAO_EXAMES
+    
+    # Processar lista de exames
+    conteudo_exames = processar_lista_exames(exames)
+    
+    # Gerar HTML usando o template modular
+    html_exames = gerar_estrutura_pagina_exames(
+        conteudo_exames,
+        nm_paciente,
+        ds_convenio,
+        nr_cpf,
+        data_nascimento_formatada,
+        data_formatada
+    )
+    
+    return html_exames
 
 
 
