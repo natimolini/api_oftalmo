@@ -21,6 +21,7 @@ def gerar_footer_exames(data_formatada):
     return f"""
     <div class="page-footer">
         <p><strong>Curitiba, {data_formatada}</strong></p>
+        <br>
         <p><strong>IRINEU ANTUNES NETO - CRM:5199 RQE:2694</strong></p>
     </div>
     """
@@ -47,13 +48,14 @@ def gerar_estrutura_pagina_exames(conteudo_exames, nm_paciente, ds_convenio, nr_
         
         body {{
             font-family: Arial, sans-serif;
-            font-size: 16px;
+            font-size: 14px;
             margin: 0;
             padding: 0;
         }}
 
         table {{
             width: 100%;
+            height: 100%;
             border-collapse: collapse;
             table-layout: fixed;
         }}
@@ -63,7 +65,7 @@ def gerar_estrutura_pagina_exames(conteudo_exames, nm_paciente, ds_convenio, nr_
         }}
         
         thead td {{
-            padding-top: 1.2cm;
+            padding-top: 0.5cm;
             padding-bottom: 0.3cm;
         }}
 
@@ -73,29 +75,35 @@ def gerar_estrutura_pagina_exames(conteudo_exames, nm_paciente, ds_convenio, nr_
         
         tfoot td {{
             padding-top: 0.5cm;
-            padding-bottom: 0.5cm;
+            padding-bottom: 0.3cm;
+            vertical-align: bottom;
         }}
 
         tbody {{
             display: table-row-group;
         }}
+        
+        tbody td {{
+            vertical-align: top;
+            height: 100%;
+        }}
 
         .page-header {{
-            font-size: 16px;
+            font-size: 13px;
         }}
         
         .page-header h3 {{
-            font-size: 17px;
+            font-size: 15px;
             margin: 0 0 10px 0;
         }}
         
         .page-header h4 {{
-            font-size: 16px;
+            font-size: 14px;
             margin: 10px 0 5px 0;
         }}
         
         .patient-name {{
-            font-size: 18px;
+            font-size: 15px;
             font-weight: bold;
         }}
         
@@ -112,7 +120,7 @@ def gerar_estrutura_pagina_exames(conteudo_exames, nm_paciente, ds_convenio, nr_
 
         .page-footer {{
             text-align: center;
-            font-size: 15px;
+            font-size: 12px;
             border-top: 1px solid #ddd;
             padding-top: 0.3cm;
         }}
@@ -122,9 +130,10 @@ def gerar_estrutura_pagina_exames(conteudo_exames, nm_paciente, ds_convenio, nr_
         }}
 
         .exames-content {{
-            font-size: 16px;
+            font-size: 14px;
             line-height: 1.6;
             padding: 0.3cm 0;
+            min-height: 12cm;
         }}
 
         .exam-item {{
@@ -182,9 +191,9 @@ def processar_lista_exames(exames_texto):
     for linha in linhas:
         if ' - ' in linha:
             partes = linha.split(' - ', 1)
-            exames_processados.append(f'<div class="exam-item">{partes[1].strip()}</div>')
+            exames_processados.append(f'<div class="exam-item">- {partes[1].strip()}</div>')
         else:
             if linha.strip():
-                exames_processados.append(f'<div class="exam-item">{linha.strip()}</div>')
+                exames_processados.append(f'<div class="exam-item">- {linha.strip()}</div>')
     
     return "".join(exames_processados)
