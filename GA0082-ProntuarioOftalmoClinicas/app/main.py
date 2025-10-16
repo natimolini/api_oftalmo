@@ -548,11 +548,54 @@ async def carregar_dados_secundarios(request: Request, nr_atendimento: int):
         
         # Carregar dados não essenciais de forma assíncrona
         resultados = get_dt_consultas_anteriores.get_dt_ultimas_consultas(cd_medico, cd_pessoa_fisica)
-        dt_consultas_anteriores = [
-            dt.strftime("%d/%m/%Y") for dt in [row[0] for row in resultados] if isinstance(dt, datetime)
-        ]
-        nr_atendimento_consultas_anteriores = [row[1] for row in resultados]
-        cd_pessoa_fisica_consulta = [row[2] for row in resultados]
+        
+        # Função auxiliar para verificar se consulta tem dados
+        def consulta_tem_dados(nr_atend):
+            try:
+                # Buscar dados da evolução
+                evolucao = get_evolucao.get_evolucao_data(nr_atend)
+                
+                if not evolucao:
+                    return False
+                
+                # Campos a verificar
+                campos_verificar = [
+                    evolucao.get('queixa', ''),
+                    evolucao.get('refracao', ''),
+                    evolucao.get('acuidade', ''),
+                    evolucao.get('pressao', ''),
+                    evolucao.get('diagnostico', ''),
+                    evolucao.get('conduta', ''),
+                    evolucao.get('exames', ''),
+                    evolucao.get('ds_lentes_contato', '')
+                ]
+                
+                # Verifica se pelo menos um campo tem conteúdo
+                for campo in campos_verificar:
+                    if campo and str(campo).strip() and str(campo).strip().upper() != 'N/A':
+                        return True
+                
+                return False
+                
+            except Exception as e:
+                print(f"Erro ao verificar dados da consulta {nr_atend}: {e}")
+                return False
+        
+        # Filtrar apenas consultas com dados
+        dt_consultas_anteriores = []
+        nr_atendimento_consultas_anteriores = []
+        cd_pessoa_fisica_consulta = []
+        
+        for row in resultados:
+            dt = row[0]
+            nr_atend = row[1]
+            cd_pessoa = row[2]
+            
+            # Verificar se a data é válida e se a consulta tem dados
+            if isinstance(dt, datetime) and consulta_tem_dados(nr_atend):
+                dt_consultas_anteriores.append(dt.strftime("%d/%m/%Y"))
+                nr_atendimento_consultas_anteriores.append(nr_atend)
+                cd_pessoa_fisica_consulta.append(cd_pessoa)
         
         # Dados da evolução
         refracao = get_ultima_refracao.get_ultima_refracao(nr_atendimento)
