@@ -171,6 +171,27 @@ img {
     background-color: #2c8ef0;
 } 
 
+.navegacao-prontuario .botao-navegacao > a {
+    display: block;
+    padding: 0.5em 0.8em;
+    color: #ffffff;
+    text-decoration: none;
+    font-size: 1.5em;
+    border-radius: 4px;
+    transition: background-color 0.3s ease, color 0.3s ease;
+    cursor: pointer;
+}
+
+.navegacao-prontuario .botao-navegacao > a.modified {
+    color: #ff4444;
+    background-color: rgba(255, 68, 68, 0.1);
+}
+
+.navegacao-prontuario .botao-navegacao > a.modified:hover {
+    background-color: rgba(255, 68, 68, 0.2);
+    color: #ff6666;
+}
+
 .arvore-prontuario {
     width: 100%;
     max-height: 300px; /* Altura padrão */
