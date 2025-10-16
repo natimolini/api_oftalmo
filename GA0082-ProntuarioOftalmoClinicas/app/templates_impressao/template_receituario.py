@@ -36,9 +36,9 @@ def gerar_estrutura_pagina(conteudo_items, nm_paciente, nr_cpf, dt_nascimento, d
     <style>
         @page {{
             size: 15.5cm 21.5cm;
-            margin-top: 1.7cm; /* Aumentado 10%: era 1cm + 21.5% = 1.215cm */
+            margin-top: 1.7cm;
             margin-right: 1cm;
-            margin-bottom: 1cm;
+            margin-bottom: 1.3cm; /* Aumentado de 1cm para 1.2cm (+0.2cm) */
             margin-left: 1cm;
         }}
         
