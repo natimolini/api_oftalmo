@@ -42,6 +42,15 @@ def gerar_estrutura_pagina_exames(conteudo_exames, nm_paciente, ds_convenio, nr_
             margin: 1cm;
         }}
         
+        /* Regras para evitar páginas extras */
+        @media print {{
+            body {{
+                height: 19.5cm !important; /* Altura forçada menor que a página */
+                max-height: 19.5cm !important;
+                overflow: hidden !important;
+            }}
+        }}
+        
         * {{
             box-sizing: border-box;
         }}
@@ -51,6 +60,7 @@ def gerar_estrutura_pagina_exames(conteudo_exames, nm_paciente, ds_convenio, nr_
             font-size: 14px;
             margin: 0;
             padding: 0;
+            padding-top: 8%; /* Reduzido de 10% para 8% */
         }}
 
         table {{
@@ -90,6 +100,7 @@ def gerar_estrutura_pagina_exames(conteudo_exames, nm_paciente, ds_convenio, nr_
 
         .page-header {{
             font-size: 13px;
+            margin-top: 1.2em;
         }}
         
         .page-header h3 {{
@@ -123,6 +134,7 @@ def gerar_estrutura_pagina_exames(conteudo_exames, nm_paciente, ds_convenio, nr_
             font-size: 12px;
             border-top: 1px solid #ddd;
             padding-top: 0.3cm;
+            margin-bottom: 3%; /* Reduzido de 7% para 3% */
         }}
         
         .page-footer p {{
@@ -133,11 +145,11 @@ def gerar_estrutura_pagina_exames(conteudo_exames, nm_paciente, ds_convenio, nr_
             font-size: 14px;
             line-height: 1.6;
             padding: 0.3cm 0;
-            min-height: 12cm;
+            /* remover min-height: 12cm; */
         }}
 
         .exam-item {{
-            margin-bottom: 0.4em;
+            margin-bottom: 0;
             page-break-inside: avoid;
         }}
 
@@ -185,15 +197,12 @@ def processar_lista_exames(exames_texto):
     """
     Processa a lista de exames e retorna HTML formatado
     """
-    linhas = exames_texto.split('\n')
+    linhas = [linha.strip() for linha in exames_texto.split('\n') if linha.strip()]
     exames_processados = []
-    
     for linha in linhas:
         if ' - ' in linha:
             partes = linha.split(' - ', 1)
             exames_processados.append(f'<div class="exam-item">- {partes[1].strip()}</div>')
         else:
-            if linha.strip():
-                exames_processados.append(f'<div class="exam-item">- {linha.strip()}</div>')
-    
+            exames_processados.append(f'<div class="exam-item">- {linha}</div>')
     return "".join(exames_processados)
