@@ -362,3 +362,15 @@ table thead th {
     font-size: 1.2em;            /* Opcional: aumenta o tamanho */
     letter-spacing: 1px;         /* Opcional: espaçamento */
 }
+
+/* Ocultar a coluna "Tipo" (segunda coluna - índice 2) */
+#novaTabela th:nth-child(2),
+#novaTabela td:nth-child(2) {
+    display: none !important;
+}
+
+/* Ajustar também o cabeçalho da tabela principal */
+table thead th:nth-child(2),
+table tbody td:nth-child(2) {
+    display: none !important;
+}
