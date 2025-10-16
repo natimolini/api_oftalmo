@@ -51,6 +51,7 @@ def gerar_estrutura_pagina(conteudo_items, nm_paciente, nr_cpf, dt_nascimento, d
             font-size: 14px;
             margin: 0;
             padding: 0;
+            padding-top: 3%; /* Adiciona espaço de 3% no topo para descer o corpo */
         }}
 
         /* Estrutura da tabela para repetição automática */
