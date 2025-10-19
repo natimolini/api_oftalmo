@@ -1771,7 +1771,7 @@ async def historico_paciente(cd_pessoa_fisica: str):
             historico.append({
                 "data_consulta": consulta["data_consulta"],
                 "tipo": "normal",
-                "medico": consulta.get("medico", ""),
+                "medico": formatar_nome_medico(consulta.get("medico", "")),  # ← APLICAR FORMATAÇÃO
                 "conteudo": formatar_conteudo_consulta(consulta)
             })
 
@@ -2023,7 +2023,7 @@ async def get_prontuario_resumo(nr_atendimento: int):
             "nr_atendimento": nr_atendimento,
             "nm_paciente": nm_paciente,
             "data_consulta": consulta_especifica.get("data_consulta", "N/A"),
-            "medico": consulta_especifica.get("medico", "N/A"),
+            "medico": formatar_nome_medico(consulta_especifica.get("medico", "N/A")),  # ← APLICAR FORMATAÇÃO
             "conteudo": conteudo_formatado
         }
         
@@ -2033,3 +2033,16 @@ async def get_prontuario_resumo(nr_atendimento: int):
             status_code=500, 
             detail=f"Erro ao buscar resumo do prontuário: {str(e)}"
         )
+
+def formatar_nome_medico(nm_medico):
+    """
+    Formata o nome do médico para exibição
+    """
+    if not nm_medico:
+        return ""
+    
+    # Se o médico for maria.solange, substituir pelo nome completo
+    if nm_medico.lower() == "maria.solange" or nm_medico.lower() == "thayna.miranda":
+        return "Irineu Antunes Neto"
+    
+    return nm_medico
