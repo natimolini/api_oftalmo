@@ -376,6 +376,6 @@ table tbody td:nth-child(2) {
 } */
 
 /* oculta os icones da coluna Tipo */
-#novaTabela td:nth-child(2) img {
+#novaTabela td:nth-child(9) img {
     display: none !important;
 }

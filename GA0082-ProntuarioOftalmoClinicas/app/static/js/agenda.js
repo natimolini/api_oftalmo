@@ -449,7 +449,7 @@ async function atualizarAgenda() {
                         imgCellTipo.appendChild(textoTipo);
                     }
                     
-                    tr.insertBefore(imgCellTipo, tr.children[1]);
+                    tr.insertBefore(imgCellTipo, tr.children[8]);
 
                     novaTabela.appendChild(tr);
                     
