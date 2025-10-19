@@ -143,29 +143,77 @@ class MedicationManager {
             li.addEventListener('click', () => {
                 console.log('Medication clicked:', med);
                 
-                // Get current content and format new medication entry
+                // Get current content
                 const currentText = this.textarea.value;
-                const tipoDeUso = `${med.ds_uso_medicamento ? 'USO: ' + med.ds_uso_medicamento : ''}`;
-                const posologiaComUso = `${tipoDeUso}\n${med.ds_posologia}`;
                 
-                // Strict check for duplicate entries
-                const normalizedCurrentText = currentText.replace(/\s+/g, ' ').trim();
-                const normalizedPosologia = med.ds_posologia.replace(/\s+/g, ' ').trim();
+                // Montar o bloco completo que será adicionado/removido
+                const tipoDeUso = med.ds_uso_medicamento ? `USO: ${med.ds_uso_medicamento}` : '';
+                const posologiaComUso = tipoDeUso 
+                    ? `${tipoDeUso}\n${med.ds_posologia}` 
+                    : med.ds_posologia;
                 
-                // Check if this medication is already in the textarea
-                if (normalizedCurrentText.includes(normalizedPosologia)) {
-                    // Show error message
-                    return; // Don't add the duplicate
+                // Verificar se o medicamento já está no textarea
+                // Comparar pelo bloco completo, não apenas pela posologia
+                const blocos = currentText.split('\n\n').map(b => b.trim());
+                const medicamentoExiste = blocos.some(bloco => {
+                    // Normalizar ambos os textos para comparação
+                    const blocoNormalizado = bloco.replace(/\s+/g, ' ').trim();
+                    const medicamentoNormalizado = posologiaComUso.replace(/\s+/g, ' ').trim();
+                    return blocoNormalizado === medicamentoNormalizado;
+                });
+                
+                if (medicamentoExiste) {
+                    // Medicamento já existe - REMOVER
+                    this.removeMedication(posologiaComUso);
+                    // Adicionar feedback visual (vermelho)
+                    li.style.backgroundColor = '#ffcccc';
+                    setTimeout(() => {
+                        li.style.backgroundColor = '';
+                    }, 300);
+                } else {
+                    // Medicamento não existe - ADICIONAR
+                    this.textarea.value = currentText 
+                        ? `${currentText}\n\n${posologiaComUso}` 
+                        : posologiaComUso;
+                    
+                    // Adicionar feedback visual (verde)
+                    li.style.backgroundColor = '#ccffcc';
+                    setTimeout(() => {
+                        li.style.backgroundColor = '';
+                    }, 300);
                 }
                 
-                // If not a duplicate, add to textarea
-                this.textarea.value = currentText ? `${currentText}\n\n${posologiaComUso}` : posologiaComUso;
-                
-                this.saveTextareaContent();  // Save immediately after modification
+                this.textarea.dispatchEvent(new Event('input'));
+                this.saveTextareaContent();
             });
             
             this.medicationList.appendChild(li);
         });
+    }
+
+    /**
+     * Remove um medicamento específico do textarea
+     * @param {string} medicationText - Texto completo do medicamento a ser removido
+     */
+    removeMedication(medicationText) {
+        const currentText = this.textarea.value;
+        
+        // Dividir o texto em blocos de medicamentos (separados por \n\n)
+        const medicationBlocks = currentText.split('\n\n').map(block => block.trim());
+        
+        // Normalizar o texto do medicamento para comparação
+        const normalizedMedText = medicationText.replace(/\s+/g, ' ').trim();
+        
+        // Filtrar removendo o bloco que corresponde exatamente ao medicamento
+        const filteredBlocks = medicationBlocks.filter(block => {
+            const normalizedBlock = block.replace(/\s+/g, ' ').trim();
+            return normalizedBlock !== normalizedMedText;
+        });
+        
+        // Reconstruir o texto
+        this.textarea.value = filteredBlocks.join('\n\n');
+        
+        console.log('Medicamento removido');
     }
 
     showError(message) {
