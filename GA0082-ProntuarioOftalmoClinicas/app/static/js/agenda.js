@@ -414,17 +414,19 @@ async function atualizarAgenda() {
                     // Se for "Livre", deixar célula vazia sem estilos de flex
                     if (linha[1] === "Livre" || !linha[1]) {
                         imgCellTipo.textContent = '';
-                        imgCellTipo.style.width = '77px';
-                        imgCellTipo.style.maxWidth = '77px';
-                        imgCellTipo.style.minWidth = '77px';
+                        // Remova ou comente as linhas abaixo para permitir largura variável
+                        // imgCellTipo.style.width = '77px';
+                        // imgCellTipo.style.maxWidth = '77px';
+                        // imgCellTipo.style.minWidth = '77px';
                     } else {
                         // Aplicar estilos flex apenas quando houver conteúdo
                         imgCellTipo.style.display = 'flex';
                         imgCellTipo.style.alignItems = 'center';
                         imgCellTipo.style.gap = '5px';
-                        imgCellTipo.style.width = '77px';
-                        imgCellTipo.style.maxWidth = '77px';
-                        imgCellTipo.style.minWidth = '77px';
+                        // Remova ou comente as linhas abaixo para permitir largura variável
+                        // imgCellTipo.style.width = '77px';
+                        // imgCellTipo.style.maxWidth = '77px';
+                        // imgCellTipo.style.minWidth = '77px';
                         imgCellTipo.style.overflow = 'hidden';
                         
                         if (imgElementTipo) {
@@ -439,10 +441,11 @@ async function atualizarAgenda() {
                         // Adicionar o texto do tipo (truncado visualmente)
                         const textoTipo = document.createElement('span');
                         textoTipo.textContent = linha[1];
-                        textoTipo.style.overflow = 'hidden';
-                        textoTipo.style.textOverflow = 'ellipsis';
-                        textoTipo.style.whiteSpace = 'nowrap';
-                        textoTipo.style.maxWidth = 'calc(100% - 35px)'; // Espaço restante após ícone e gap
+                        // Remova ou comente as linhas abaixo para permitir texto completo sem truncamento
+                        // textoTipo.style.overflow = 'hidden';
+                        // textoTipo.style.textOverflow = 'ellipsis';
+                        // textoTipo.style.whiteSpace = 'nowrap';
+                        // textoTipo.style.maxWidth = 'calc(100% - 35px)'; // Espaço restante após ícone e gap
                         imgCellTipo.appendChild(textoTipo);
                     }
                     
