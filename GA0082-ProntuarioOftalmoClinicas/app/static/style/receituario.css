@@ -64,12 +64,15 @@
 
 .textarea-container {
     flex: 2;
+    display: flex; /* ADICIONADO */
+    flex-direction: column; /* ADICIONADO */
+    height: 100%; /* ADICIONADO */
 }
 
 .textarea-receituario {
     width: 86%;
-    min-height: 80%;
-    max-height: 80%;
+    min-height: 88%; /* Aumentado de 80% para 88% (10% a mais) */
+    max-height: 88%; /* Aumentado de 80% para 88% (10% a mais) */
     padding: 10px;
     border: 1px solid #1a4d7a;
     border-radius: 4px;
@@ -79,7 +82,6 @@
     font-size: 1.1rem;
     overflow: auto;
 }
-
 
 #pesquisa-medicamento:focus {
     outline: none;
@@ -164,6 +166,64 @@
     cursor: pointer;
 }
 
+/* Tabs for Receita */
+.receita-tabs {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 10px;
+    border-bottom: 2px solid #ddd;
+}
+
+.receita-tab {
+    padding: 10px 20px;
+    background-color: #f0f0f0;
+    border: 1px solid #ddd;
+    border-bottom: none;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.3s ease;
+    border-radius: 5px 5px 0 0;
+}
+
+.receita-tab:hover {
+    background-color: #e0e0e0;
+}
+
+.receita-tab.active {
+    background-color: white;
+    border-bottom: 2px solid white;
+    margin-bottom: -2px;
+    font-weight: bold;
+}
+
+.receita-tab-content {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    height: 100%; /* ADICIONADO */
+}
+
+.receita-pane {
+    display: none;
+    flex: 1;
+    height: 100%; /* ADICIONADO */
+}
+
+.receita-pane.active {
+    display: flex;
+    flex-direction: column;
+    height: 100%; /* ADICIONADO */
+}
+
+.receita-pane textarea {
+    flex: 1;
+    height: 100%;
+    min-height: 88%; /* Aumentado de 80% para 88% (10% a mais) */
+    max-height: 88%; /* Aumentado de 80% para 88% (10% a mais) */
+}
+
 /* Responsive Design */
 @media (max-width: 1366px) {
     .receituario {
@@ -182,10 +242,15 @@
     }
     
     .textarea-receituario {
-        min-height: 60%;
-        max-height: 60%;
-        padding: 10px;
-        font-size: 0.9rem;
+        min-height: 66%; /* Aumentado de 60% para 66% (10% a mais) */
+        max-height: 66%; /* Aumentado de 60% para 66% (10% a mais) */
+        width: 84%;
+        font-size: 1em;
+    }
+    
+    .receita-pane textarea {
+        min-height: 66%; /* Aumentado de 60% para 66% (10% a mais) */
+        max-height: 66%; /* Aumentado de 60% para 66% (10% a mais) */
     }
     
     .lista-medicamento-protocolo {
@@ -203,14 +268,19 @@
 
 @media (max-width: 1320px), (max-height: 1100px) {
     .receituario h1 {
-        font-size: 1.2em; /* Reduzido para manter proporção */
+        font-size: 1.2em;
     }
 
     .textarea-receituario {
-        min-height: 75%;
-        max-height: 75%;
+        min-height: 82.5%; /* Aumentado de 75% para 82.5% (10% a mais) */
+        max-height: 82.5%; /* Aumentado de 75% para 82.5% (10% a mais) */
         width: 84%;
-        font-size: 1em; /* Reduzido de 1.2em */
+        font-size: 1em;
+    }
+    
+    .receita-pane textarea {
+        min-height: 82.5%; /* Aumentado de 75% para 82.5% (10% a mais) */
+        max-height: 82.5%; /* Aumentado de 75% para 82.5% (10% a mais) */
     }
 
     .lista-medicamento-protocolo {

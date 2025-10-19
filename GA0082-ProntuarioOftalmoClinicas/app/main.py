@@ -590,7 +590,7 @@ async def carregar_dados_secundarios(request: Request, nr_atendimento: int):
         for row in resultados:
             dt = row[0]
             nr_atend = row[1]
-            cd_pessoa = row[2]
+            cd_pessoa = row[2];
             
             # Verificar se a data é válida e se a consulta tem dados
             if isinstance(dt, datetime) and consulta_tem_dados(nr_atend):
@@ -842,7 +842,7 @@ async def salvar_rascunho_prontuario(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao salvar os dados de anamnese: {str(e)}")
 
-    # Refração
+    # Refação
     try:
         if ds_refracao:
             select_nr_seq_refracao = refracao.select_nr_seq_refracao(nr_atendimento)
@@ -1727,16 +1727,14 @@ from app.oracledb.insert_update_dados import conduta
 async def salvar_receituario(request: Request):
     dados = await request.json()
     nr_atendimento = dados.get("nr_atendimento")
-    ds_conduta = dados.get("ds_conduta", "")  # Permitir vazio
-    ds_observacao = dados.get("ds_observacao", "")  # Permitir vazio
+    ds_conduta = dados.get("ds_conduta", "")
+    ds_observacao = dados.get("ds_observacao", "")
+    ds_observacao2 = dados.get("ds_observacao2", "")
     nm_usuario = request.session.get("nm_usuario")
     cd_medico = request.session.get("cd_pessoa_fisica")  
 
     if not nr_atendimento or not nm_usuario:
         return JSONResponse(content={"status": "error", "mensagem": "Dados obrigatórios não informados."}, status_code=400)
-
-    # CORREÇÃO: Remover validação que impedia salvar receita vazia
-    # Agora permite salvar mesmo com observação vazia
 
     select_nr_seq_conduta = conduta.select_nr_seq_conduta(nr_atendimento)
     if not select_nr_seq_conduta:
@@ -1744,10 +1742,14 @@ async def salvar_receituario(request: Request):
         select_nr_seq_conduta = conduta.select_nr_seq_conduta(nr_atendimento)
         if not select_nr_seq_conduta:
             return JSONResponse(content={"status": "error", "mensagem": "Não foi possível criar a conduta."}, status_code=500)
+    
     nr_seq_conduta = select_nr_seq_conduta[0][0]
 
+    # Combinar as duas receitas em um único campo
+    conteudo_combinado = conduta.combinar_receitas(ds_observacao, ds_observacao2)
+
     conduta.update_conduta(nr_seq_conduta, ds_conduta, nm_usuario)
-    conduta.update_observacao_conduta(nr_seq_conduta, ds_observacao, nm_usuario)
+    conduta.update_observacao_conduta(nr_seq_conduta, conteudo_combinado, nm_usuario)
 
     return JSONResponse(content={"status": "success", "mensagem": "Dados salvos com sucesso."}, status_code=200)
 
@@ -1755,6 +1757,11 @@ async def salvar_receituario(request: Request):
 async def get_receituario_observacao(nr_atendimento: str):
     ds_observacao = get_conduta.get_ds_observacao(nr_atendimento)
     return {"ds_observacao": ds_observacao or ""}
+
+@app.get("/api/receituario/observacao2/{nr_atendimento}")
+async def get_receituario_observacao2(nr_atendimento: str):
+    ds_observacao2 = get_conduta.get_ds_observacao2(nr_atendimento)
+    return {"ds_observacao2": ds_observacao2 or ""}
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse

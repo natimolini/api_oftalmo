@@ -107,17 +107,93 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 
 export async function carregarReceituario(nrAtendimento) {
-    const textareaReceita = document.getElementById('receita');
-    if (nrAtendimento && textareaReceita) {
+    const textareaReceita1 = document.getElementById('receita');
+    const textareaReceita2 = document.getElementById('receita2');
+    
+    if (nrAtendimento) {
         try {
-            const response = await fetch(`/api/receituario/observacao/${nrAtendimento}`);
-            if (response.ok) {
-                const data = await response.json();
-                textareaReceita.value = data.ds_observacao || '';
+            // Carregar primeira receita
+            if (textareaReceita1) {
+                const response1 = await fetch(`/api/receituario/observacao/${nrAtendimento}`);
+                if (response1.ok) {
+                    const data1 = await response1.json();
+                    textareaReceita1.value = data1.ds_observacao || '';
+                }
+            }
+
+            // Carregar segunda receita
+            if (textareaReceita2) {
+                const response2 = await fetch(`/api/receituario/observacao2/${nrAtendimento}`);
+                if (response2.ok) {
+                    const data2 = await response2.json();
+                    textareaReceita2.value = data2.ds_observacao2 || '';
+                }
             }
         } catch (e) {
-            console.error("Erro ao buscar observação do receituário:", e);
+            console.error("Erro ao buscar observações do receituário:", e);
         }
+    }
+
+    const receituarioContainer = document.querySelector(".container-receituario");
+
+    if (!receituarioContainer.classList.contains("read-only")) {
+        document.querySelectorAll(".lista-medicamento-protocolo ul li").forEach((medicamento) => {
+            const flashMessageDiv = document.getElementById("flash-message");
+
+            const exibirMensagem = (mensagem, tipo = "success") => {
+                flashMessageDiv.style.display = "block";
+                flashMessageDiv.textContent = mensagem;
+
+                if (tipo === "success") {
+                    flashMessageDiv.style.backgroundColor = "#d4edda";
+                    flashMessageDiv.style.color = "#155724";
+                } else {
+                    flashMessageDiv.style.backgroundColor = "#f8d7da";
+                    flashMessageDiv.style.color = "#721c24";
+                }
+                setTimeout(() => {
+                    flashMessageDiv.style.opacity = "0";
+                    setTimeout(() => {
+                        flashMessageDiv.style.display = "none"; 
+                        flashMessageDiv.style.opacity = "1";
+                    }, 1000);
+                }, 3000);
+            };
+
+            medicamento.addEventListener("click", () => {
+                const id = medicamento.getAttribute("data-id");
+                const prescricao = prescricoes[id];
+                const textarea1 = document.getElementById("receita");
+                const textarea2 = document.getElementById("receita2");
+
+                if (prescricao) {
+                    // Split current textarea content into individual prescriptions
+                    const existingContent1 = textarea1.value.trim();
+                    const existingPrescriptions1 = existingContent1 ? existingContent1.split('\n\n') : [];
+                    const existingContent2 = textarea2.value.trim();
+                    const existingPrescriptions2 = existingContent2 ? existingContent2.split('\n\n') : [];
+                    
+                    // Check if this exact prescription text already exists in either textarea
+                    if (existingPrescriptions1.some(item => item.trim() === prescricao.trim()) || existingPrescriptions2.some(item => item.trim() === prescricao.trim())) {
+                        // Show message that item is already in the list
+                        exibirMensagem("Este medicamento já foi adicionado à receita.", "warning");
+                        return;
+                    }
+                    
+                    // Determine target textarea (receita or receita2) based on current focus
+                    const targetTextarea = document.activeElement === textarea1 ? textarea2 : textarea1;
+                    
+                    // If not a duplicate, add it to the target textarea
+                    targetTextarea.value = existingContent2 
+                        ? existingContent2 + '\n\n' + prescricao 
+                        : prescricao;
+                        
+                    targetTextarea.dispatchEvent(new Event("input", { bubbles: true }));
+                } else {
+                    exibirMensagem("Prescrição não encontrada para este medicamento.", "error");
+                }
+            });
+        });
     }
 }
 

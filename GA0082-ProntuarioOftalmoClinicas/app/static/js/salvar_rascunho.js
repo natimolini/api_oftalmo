@@ -45,12 +45,16 @@ export async function coletarDadosFormulario(sectionAtiva) {
     let qtdExame = [];
 
     if (sectionAtiva === 'receituario') {
-        const textareaReceita = document.getElementById('receita');
+        const textareaReceita1 = document.getElementById('receita');
+        const textareaReceita2 = document.getElementById('receita2');
         
-        // Remover validação que impedia salvamento com receita vazia
         let ds_observacao = '';
-        if (textareaReceita) {
-            ds_observacao = textareaReceita.value.trim();
+        let ds_observacao2 = '';
+        let ds_conduta = '';
+
+        // Processar primeira receita
+        if (textareaReceita1) {
+            ds_observacao = textareaReceita1.value.trim();
             if (ds_observacao) {
                 const linhas = ds_observacao.split('\n');
                 const nomesMedicamentos = linhas
@@ -59,14 +63,39 @@ export async function coletarDadosFormulario(sectionAtiva) {
                         const nome = linha.split(':')[0].trim();
                         return nome ? `- ${nome}` : '';
                     })
-                    .filter(nome => nome); // Remove vazios
+                    .filter(nome => nome);
+                
                 ds_conduta = nomesMedicamentos.join('\n');
             }
         }
+
+        // Processar segunda receita
+        if (textareaReceita2) {
+            ds_observacao2 = textareaReceita2.value.trim();
+            if (ds_observacao2) {
+                const linhas2 = ds_observacao2.split('\n');
+                const nomesMedicamentos2 = linhas2
+                    .filter(linha => linha.includes(':') && !linha.trim().toUpperCase().startsWith('USO'))
+                    .map(linha => {
+                        const nome = linha.split(':')[0].trim();
+                        return nome ? `- ${nome}` : '';
+                    })
+                    .filter(nome => nome);
+                
+                // Combinar com ds_conduta existente
+                if (nomesMedicamentos2.length > 0) {
+                    ds_conduta = ds_conduta 
+                        ? `${ds_conduta}\n${nomesMedicamentos2.join('\n')}`
+                        : nomesMedicamentos2.join('\n');
+                }
+            }
+        }
+
         return {
             nrAtendimento: document.getElementById('nr_atendimento').textContent.trim(),
             ds_conduta,
-            ds_observacao
+            ds_observacao,
+            ds_observacao2
         };
     }
 
@@ -410,12 +439,12 @@ async function executarSalvamento(sectionAtiva, enviarDadosProntuario, exibirMen
                 body: JSON.stringify({
                     nr_atendimento: dados.nrAtendimento,
                     ds_conduta: condutaFinal,
-                    ds_observacao: dados.ds_observacao || '' // Permitir observação vazia
+                    ds_observacao: dados.ds_observacao || '',
+                    ds_observacao2: dados.ds_observacao2 || '' // ADICIONADO
                 })
             });
             const data = await response.json();
             
-            // CORREÇÃO: Sempre esconder o indicador e exibir mensagem adequada
             hideSavingIndicator();
             
             if (data.status === 'success') {
@@ -492,7 +521,7 @@ async function executarSalvamento(sectionAtiva, enviarDadosProntuario, exibirMen
         if (sectionAtiva === 'botao-clicado') {
             exibirMensagem(error.message || "Erro ao salvar rascunho", "error");
         }
-        hideSavingIndicator(); // CORREÇÃO: Garantir que sempre esconda o indicador
+        hideSavingIndicator();
         return null;
     } finally {
         salvamentoPendente = false;

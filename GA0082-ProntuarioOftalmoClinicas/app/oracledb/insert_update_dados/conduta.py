@@ -149,3 +149,39 @@ def update_observacao_conduta(nr_seq_conduta, ds_observacao, nm_usuario):
     except Exception as e:
         print(f"Ocorreu um erro ao executar o update update_observacao_conduta: {e}")
         return None
+
+def update_observacao2_conduta(nr_seq_conduta, ds_observacao2, nm_usuario):
+    query = """
+    UPDATE med_conduta
+    SET ds_observacao2 = :ds_observacao2,
+        dt_atualizacao = SYSDATE,
+        nm_usuario = :nm_usuario
+    WHERE nr_sequencia = :nr_seq_conduta
+    """
+    params = {
+        'ds_observacao2': ds_observacao2,
+        'nm_usuario': nm_usuario,
+        'nr_seq_conduta': nr_seq_conduta
+    }
+    return oraconn.execute_update(query, params)
+
+def combinar_receitas(ds_observacao1, ds_observacao2):
+    """
+    Combina duas receitas usando um separador especial
+    """
+    separador = "\n###SEGUNDA_RECEITA###\n"
+    
+    # Se ambas estiverem vazias
+    if not ds_observacao1 and not ds_observacao2:
+        return ""
+    
+    # Se apenas a primeira existe
+    if ds_observacao1 and not ds_observacao2:
+        return ds_observacao1
+    
+    # Se apenas a segunda existe
+    if not ds_observacao1 and ds_observacao2:
+        return separador + ds_observacao2
+    
+    # Se ambas existem
+    return ds_observacao1 + separador + ds_observacao2

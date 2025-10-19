@@ -25,7 +25,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.capturarValoresReceita = () => {
         let receita = '';
-        const textareaReceita = document.getElementById('receita'); 
+        
+        // Capturar apenas da aba ativa
+        const activeTab = document.querySelector('.receita-tab.active');
+        const activeTabId = activeTab ? activeTab.dataset.tab : 'receita1';
+        
+        const textareaReceita = document.getElementById(activeTabId === 'receita1' ? 'receita' : 'receita2');
         const nmPessoaFisica = document.getElementById("nm_paciente").textContent.trim();
         const elementoPaciente = document.getElementById("nm_paciente");
         const dataNascimento = elementoPaciente.dataset.nascimento;
