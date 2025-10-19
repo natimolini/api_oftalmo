@@ -196,16 +196,21 @@ header img, .container-header img {
 }
 
 /* Limitar a coluna Fone Celular a 12 caracteres */
+/* Comente ou remova as regras abaixo para permitir que a coluna "Tipo" (9ª coluna) se ajuste ao conteúdo */
+/*
 #novaTabela td:nth-child(9) {
-    max-width: 90px !important; /* Largura para ~12 caracteres */
+    max-width: 90px !important;
     width: 90px !important;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     position: relative;
 }
+*/
 
 /* Estilo do tooltip para telefone */
+/* Comente ou remova o tooltip abaixo se não for mais necessário */
+/*
 #novaTabela td:nth-child(9):hover::after {
     content: attr(title);
     position: absolute;
@@ -222,6 +227,7 @@ header img, .container-header img {
     max-width: 300px;
     width: max-content;
 }
+*/
 
 /* Limitar a coluna T. Espera a 7 caracteres */
 #novaTabela td:nth-child(5) {
