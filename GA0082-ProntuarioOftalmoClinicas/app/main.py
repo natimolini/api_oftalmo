@@ -34,6 +34,7 @@ from app.oracledb.insert_update_dados import (
 )
 from app.auth import authenticate_user, get_db_connection
 from app.oracledb.insert_update_dados import cirurgia
+from app.oracledb.get_dados import get_cirurgias
 
 
 logging.basicConfig(level=logging.DEBUG, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -1937,3 +1938,44 @@ async def atualizar_exames_atendimento(nr_atendimento: int, request: Request):
     except Exception as e:
         print(f"Erro ao atualizar exames: {e}")
         raise HTTPException(status_code=500, detail=f"Erro ao atualizar exames: {str(e)}")
+
+@app.get("/api/cirurgias/{nr_atendimento}")
+async def buscar_cirurgias_por_atendimento(nr_atendimento: int):
+    """Busca as cirurgias de um atendimento específico"""
+    try:
+        ds_cirurgias = get_cirurgias.get_ds_cirurgias(nr_atendimento)
+        
+        return {
+            "nr_atendimento": nr_atendimento,
+            "ds_cirurgias": ds_cirurgias
+        }
+    except Exception as e:
+        print(f"Erro ao buscar cirurgias: {e}")
+        raise HTTPException(status_code=500, detail=f"Erro ao buscar cirurgias: {str(e)}")
+
+@app.put("/api/cirurgias/{nr_atendimento}")
+async def atualizar_cirurgias_atendimento(nr_atendimento: int, request: Request):
+    """Atualiza as cirurgias de um atendimento específico"""
+    try:
+        dados = await request.json()
+        ds_cirurgias = dados.get("ds_cirurgias", "")
+        nm_usuario = request.session.get("nm_usuario", "SISTEMA")
+        
+        sucesso = get_cirurgias.update_cirurgias(nr_atendimento, ds_cirurgias, nm_usuario)
+        
+        if sucesso:
+            return {
+                "message": "Cirurgias atualizadas com sucesso",
+                "nr_atendimento": nr_atendimento
+            }
+        else:
+            raise HTTPException(
+                status_code=500, 
+                detail="Falha ao atualizar cirurgias"
+            )
+            
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"Erro ao atualizar cirurgias: {e}")
+        raise HTTPException(status_code=500, detail=f"Erro ao atualizar cirurgias: {str(e)}")

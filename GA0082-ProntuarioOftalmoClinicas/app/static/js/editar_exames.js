@@ -2,12 +2,37 @@
 document.addEventListener('DOMContentLoaded', () => {
     const nrAtendimentoInput = document.getElementById('nr_atendimento');
     const textareaExames = document.getElementById('textarea-exames');
+    const textareaCirurgias = document.getElementById('textarea-cirurgias');
+    const textareaProntuario = document.getElementById('textarea-prontuario');
     const btnBuscar = document.getElementById('btn-buscar');
     const btnSalvar = document.getElementById('btn-salvar');
     const btnLimpar = document.getElementById('btn-limpar');
     const flashMessageDiv = document.getElementById('flash-message');
 
     let examesOriginais = '';
+    let cirurgiasOriginais = '';
+    let prontuarioOriginal = '';
+    let abaAtiva = 'exames';
+
+    // Gerenciamento de Abas
+    const tabButtons = document.querySelectorAll('.tab-button');
+    const tabPanes = document.querySelectorAll('.tab-pane');
+
+    tabButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            // Remove active class from all buttons and panes
+            tabButtons.forEach(btn => btn.classList.remove('active'));
+            tabPanes.forEach(pane => pane.classList.remove('active'));
+
+            // Add active class to clicked button and corresponding pane
+            button.classList.add('active');
+            const tabId = button.getAttribute('data-tab');
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+            
+            // Update active tab
+            abaAtiva = tabId;
+        });
+    });
 
     // Função para exibir mensagens
     const exibirMensagem = (mensagem, tipo = "success") => {
@@ -24,7 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 3000);
     };
 
-    // Buscar exames
+    // Buscar dados
     btnBuscar.addEventListener('click', async () => {
         const nrAtendimento = nrAtendimentoInput.value.trim();
 
@@ -34,37 +59,34 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         try {
-            const response = await fetch(`/api/exames/${nrAtendimento}`);
-            
-            if (!response.ok) {
-                const error = await response.json();
-                exibirMensagem(error.detail || 'Erro ao buscar exames', 'error');
-                return;
+            // Buscar Exames
+            const responseExames = await fetch(`/api/exames/${nrAtendimento}`);
+            if (responseExames.ok) {
+                const dataExames = await responseExames.json();
+                textareaExames.value = dataExames.ds_exames || '';
+                examesOriginais = dataExames.ds_exames || '';
             }
 
-            const data = await response.json();
-            
-            if (data.ds_exames) {
-                textareaExames.value = data.ds_exames;
-                examesOriginais = data.ds_exames;
-                btnSalvar.disabled = false;
-                exibirMensagem('Exames carregados com sucesso!', 'success');
-            } else {
-                textareaExames.value = '';
-                examesOriginais = '';
-                btnSalvar.disabled = false;
-                exibirMensagem('Nenhum exame encontrado para este atendimento', 'info');
+            // Buscar Cirurgias
+            const responseCirurgias = await fetch(`/api/cirurgias/${nrAtendimento}`);
+            if (responseCirurgias.ok) {
+                const dataCirurgias = await responseCirurgias.json();
+                textareaCirurgias.value = dataCirurgias.ds_cirurgias || '';
+                cirurgiasOriginais = dataCirurgias.ds_cirurgias || '';
             }
+
+            btnSalvar.disabled = false;
+            exibirMensagem('Dados carregados com sucesso!', 'success');
+
         } catch (error) {
-            console.error('Erro ao buscar exames:', error);
-            exibirMensagem('Erro ao buscar exames. Tente novamente.', 'error');
+            console.error('Erro ao buscar dados:', error);
+            exibirMensagem('Erro ao buscar dados. Tente novamente.', 'error');
         }
     });
 
-    // Salvar exames
+    // Salvar dados
     btnSalvar.addEventListener('click', async () => {
         const nrAtendimento = nrAtendimentoInput.value.trim();
-        const dsExames = textareaExames.value.trim();
 
         if (!nrAtendimento) {
             exibirMensagem('Número do atendimento não encontrado', 'error');
@@ -72,28 +94,54 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         try {
-            const response = await fetch(`/api/exames/${nrAtendimento}`, {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    ds_exames: dsExames
-                })
-            });
+            let successCount = 0;
+            let errorMessages = [];
 
-            if (!response.ok) {
-                const error = await response.json();
-                exibirMensagem(error.detail || 'Erro ao salvar exames', 'error');
-                return;
+            // Salvar Exames se foi modificado
+            if (textareaExames.value !== examesOriginais) {
+                const responseExames = await fetch(`/api/exames/${nrAtendimento}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ds_exames: textareaExames.value.trim() })
+                });
+
+                if (responseExames.ok) {
+                    examesOriginais = textareaExames.value;
+                    successCount++;
+                } else {
+                    const error = await responseExames.json();
+                    errorMessages.push(`Exames: ${error.detail}`);
+                }
             }
 
-            const result = await response.json();
-            examesOriginais = dsExames;
-            exibirMensagem('Exames salvos com sucesso!', 'success');
+            // Salvar Cirurgias se foi modificado
+            if (textareaCirurgias.value !== cirurgiasOriginais) {
+                const responseCirurgias = await fetch(`/api/cirurgias/${nrAtendimento}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ds_cirurgias: textareaCirurgias.value.trim() })
+                });
+
+                if (responseCirurgias.ok) {
+                    cirurgiasOriginais = textareaCirurgias.value;
+                    successCount++;
+                } else {
+                    const error = await responseCirurgias.json();
+                    errorMessages.push(`Cirurgias: ${error.detail}`);
+                }
+            }
+
+            if (errorMessages.length > 0) {
+                exibirMensagem(`Erros: ${errorMessages.join(', ')}`, 'error');
+            } else if (successCount > 0) {
+                exibirMensagem('Dados salvos com sucesso!', 'success');
+            } else {
+                exibirMensagem('Nenhuma alteração foi feita', 'info');
+            }
+
         } catch (error) {
-            console.error('Erro ao salvar exames:', error);
-            exibirMensagem('Erro ao salvar exames. Tente novamente.', 'error');
+            console.error('Erro ao salvar dados:', error);
+            exibirMensagem('Erro ao salvar dados. Tente novamente.', 'error');
         }
     });
 
@@ -101,7 +149,11 @@ document.addEventListener('DOMContentLoaded', () => {
     btnLimpar.addEventListener('click', () => {
         nrAtendimentoInput.value = '';
         textareaExames.value = '';
+        textareaCirurgias.value = '';
+        textareaProntuario.value = '';
         examesOriginais = '';
+        cirurgiasOriginais = '';
+        prontuarioOriginal = '';
         btnSalvar.disabled = true;
     });
 
@@ -112,10 +164,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Detectar mudanças no textarea
-    textareaExames.addEventListener('input', () => {
-        if (textareaExames.value !== examesOriginais && nrAtendimentoInput.value.trim()) {
-            btnSalvar.disabled = false;
-        }
+    // Detectar mudanças nos textareas
+    [textareaExames, textareaCirurgias, textareaProntuario].forEach(textarea => {
+        textarea.addEventListener('input', () => {
+            if (nrAtendimentoInput.value.trim()) {
+                btnSalvar.disabled = false;
+            }
+        });
     });
 });

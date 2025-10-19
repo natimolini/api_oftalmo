@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Exames por Atendimento</title>
+    <title>Editar Prontuário por Atendimento</title>
     <link rel="stylesheet" href="../static/style/editar_exames.css">
 </head>
 <body>
     <div class="container">
-        <h1>Exames por Atendimento</h1>
+        <h1>Editar Prontuário por Atendimento</h1>
         
         <div class="form-container">
             <div class="input-group">
@@ -17,9 +17,40 @@
                 <button id="btn-buscar" class="btn-primary">Procurar</button>
             </div>
 
-            <div class="textarea-group">
-                <label for="textarea-exames">Exames:</label>
-                <textarea id="textarea-exames" placeholder="Os exames aparecerão aqui após a busca..."></textarea>
+            <!-- Sistema de Abas -->
+            <div class="tabs-container">
+                <div class="tabs-header">
+                    <button class="tab-button active" data-tab="exames">Exames</button>
+                    <button class="tab-button" data-tab="cirurgias">Cirurgias</button>
+                    <button class="tab-button" data-tab="prontuario">Prontuário</button>
+                </div>
+
+                <!-- Conteúdo das Abas -->
+                <div class="tabs-content">
+                    <!-- Aba Exames -->
+                    <div class="tab-pane active" id="tab-exames">
+                        <div class="textarea-group">
+                            <label for="textarea-exames">Exames:</label>
+                            <textarea id="textarea-exames" placeholder="Os exames aparecerão aqui após a busca..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Aba Cirurgias -->
+                    <div class="tab-pane" id="tab-cirurgias">
+                        <div class="textarea-group">
+                            <label for="textarea-cirurgias">Cirurgias:</label>
+                            <textarea id="textarea-cirurgias" placeholder="As cirurgias aparecerão aqui após a busca..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Aba Prontuário (placeholder por enquanto) -->
+                    <div class="tab-pane" id="tab-prontuario">
+                        <div class="textarea-group">
+                            <label for="textarea-prontuario">Prontuário:</label>
+                            <textarea id="textarea-prontuario" placeholder="O prontuário aparecerá aqui após a busca..."></textarea>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <div class="button-group">
