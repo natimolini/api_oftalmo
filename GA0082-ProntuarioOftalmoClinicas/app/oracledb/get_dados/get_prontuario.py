@@ -179,6 +179,7 @@ def get_consultas_por_paciente(cd_pessoa_fisica):
         
         consultas.append({
             "data_consulta": dt_consulta.strftime("%d/%m/%Y") if hasattr(dt_consulta, "strftime") else str(dt_consulta),
+            "nr_atendimento": nr_atendimento,  # IMPORTANTE: Certificar que está aqui
             "medico": nm_usuario or "",
             "queixa": ds_anamnese,
             "refracao": ds_oculos,
@@ -188,8 +189,7 @@ def get_consultas_por_paciente(cd_pessoa_fisica):
             "conduta": condutas.get(nr_seq_consulta, ""),
             "exames": exames.get(nr_atendimento, ""),
             "cirurgia": ds_cirurgia,
-            "lentes_contato": 
-            ds_lentes,
+            "lentes_contato": ds_lentes,
             "rn": rn
         })
     

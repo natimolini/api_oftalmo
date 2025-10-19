@@ -73,6 +73,19 @@ h1 {
     resize: vertical;
 }
 
+/* Estilo para textarea readonly */
+textarea[readonly] {
+    background-color: #f5f5f5;
+    cursor: default;
+    resize: vertical;
+    color: #333;
+}
+
+textarea[readonly]:focus {
+    outline: 2px solid #2c8ef0;
+    outline-offset: 2px;
+}
+
 .button-group {
     display: flex;
     gap: 10px;

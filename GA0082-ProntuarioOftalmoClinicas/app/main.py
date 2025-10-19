@@ -1979,3 +1979,57 @@ async def atualizar_cirurgias_atendimento(nr_atendimento: int, request: Request)
     except Exception as e:
         print(f"Erro ao atualizar cirurgias: {e}")
         raise HTTPException(status_code=500, detail=f"Erro ao atualizar cirurgias: {str(e)}")
+
+@app.get("/api/prontuario-resumo/{nr_atendimento}")
+async def get_prontuario_resumo(nr_atendimento: int):
+    """Busca o resumo do prontuário de um atendimento específico"""
+    try:
+        # Buscar dados do paciente
+        dados_paciente = get_prontuario.get_dados_paciente(nr_atendimento)
+        if not dados_paciente:
+            return JSONResponse(
+                content={"error": "Dados do paciente não encontrados"}, 
+                status_code=404
+            )
+        
+        nm_paciente, idade_paciente, profissao, convenio, ultima_consulta, sexo, \
+        nr_sequencia_ultima_consulta, cpf, nascimento, cd_pessoa_fisica = dados_paciente
+        
+        # Buscar todas as consultas do paciente
+        consultas = get_consultas_por_paciente(cd_pessoa_fisica)
+        
+        # Filtrar apenas a consulta do nr_atendimento específico
+        consulta_especifica = None
+        for consulta in consultas:
+            consulta_nr_atend = consulta.get('nr_atendimento')
+            
+            if str(consulta_nr_atend) == str(nr_atendimento):
+                consulta_especifica = consulta
+                break
+        
+        if not consulta_especifica:
+            return JSONResponse(
+                content={
+                    "nr_atendimento": nr_atendimento,
+                    "conteudo": "Nenhum dado encontrado para este atendimento."
+                },
+                status_code=200
+            )
+        
+        # Formatar o conteúdo da consulta usando a função que já existe
+        conteudo_formatado = formatar_conteudo_consulta(consulta_especifica)
+        
+        return {
+            "nr_atendimento": nr_atendimento,
+            "nm_paciente": nm_paciente,
+            "data_consulta": consulta_especifica.get("data_consulta", "N/A"),
+            "medico": consulta_especifica.get("medico", "N/A"),
+            "conteudo": conteudo_formatado
+        }
+        
+    except Exception as e:
+        print(f"Erro ao buscar resumo do prontuário: {e}")
+        raise HTTPException(
+            status_code=500, 
+            detail=f"Erro ao buscar resumo do prontuário: {str(e)}"
+        )

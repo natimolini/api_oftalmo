@@ -75,6 +75,30 @@ document.addEventListener('DOMContentLoaded', () => {
                 cirurgiasOriginais = dataCirurgias.ds_cirurgias || '';
             }
 
+            // Buscar Prontuário (Resumo)
+            const responseProntuario = await fetch(`/api/prontuario-resumo/${nrAtendimento}`);
+            if (responseProntuario.ok) {
+                const dataProntuario = await responseProntuario.json();
+                
+                // Formatar o conteúdo do prontuário de forma legível
+                let conteudoFormatado = '';
+                
+                if (dataProntuario.data_consulta) {
+                    conteudoFormatado += `Data da Consulta: ${dataProntuario.data_consulta}\n`;
+                }
+                if (dataProntuario.medico) {
+                    conteudoFormatado += `Médico: ${dataProntuario.medico}\n`;
+                }
+                conteudoFormatado += `\n${'-'.repeat(60)}\n\n`;
+                conteudoFormatado += dataProntuario.conteudo || 'Nenhum dado encontrado';
+                
+                textareaProntuario.value = conteudoFormatado;
+                prontuarioOriginal = conteudoFormatado;
+            } else {
+                textareaProntuario.value = 'Erro ao carregar dados do prontuário';
+                prontuarioOriginal = '';
+            }
+
             btnSalvar.disabled = false;
             exibirMensagem('Dados carregados com sucesso!', 'success');
 
