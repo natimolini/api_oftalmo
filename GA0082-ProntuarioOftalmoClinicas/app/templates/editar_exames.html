@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exames por Atendimento</title>
+    <link rel="stylesheet" href="../static/style/editar_exames.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Exames por Atendimento</h1>
+        
+        <div class="form-container">
+            <div class="input-group">
+                <label for="nr_atendimento">Número do Atendimento:</label>
+                <input type="text" id="nr_atendimento" placeholder="Digite o número do atendimento">
+                <button id="btn-buscar" class="btn-primary">Procurar</button>
+            </div>
+
+            <div class="textarea-group">
+                <label for="textarea-exames">Exames:</label>
+                <textarea id="textarea-exames" placeholder="Os exames aparecerão aqui após a busca..."></textarea>
+            </div>
+
+            <div class="button-group">
+                <button id="btn-salvar" class="btn-success" disabled>Salvar</button>
+                <button id="btn-limpar" class="btn-secondary">Limpar</button>
+            </div>
+        </div>
+
+        <div id="flash-message" class="flash-message"></div>
+    </div>
+
+    <script type="module" src="../static/js/editar_exames.js"></script>
+</body>
+</html>

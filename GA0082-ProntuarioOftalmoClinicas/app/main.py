@@ -1861,3 +1861,79 @@ async def agenda_em_andamento(request: Request, nr_atendimento: int):
             return JSONResponse({"mensagem": "Falha ao atualizar status."}, status_code=500)
     except Exception as e:
         return JSONResponse({"mensagem": f"Erro: {str(e)}"}, status_code=500)
+
+@app.get("/editar-exames", response_class=HTMLResponse)
+async def editar_exames_page(request: Request):
+    """Página para editar exames por atendimento"""
+    return templates.TemplateResponse("editar_exames.html", {
+        "request": request
+    })
+
+@app.get("/api/exames/{nr_atendimento}")
+async def buscar_exames_por_atendimento(nr_atendimento: int):
+    """Busca os exames de um atendimento específico"""
+    try:
+        ds_exames = get_exams.get_ds_exames(nr_atendimento)
+        
+        return {
+            "nr_atendimento": nr_atendimento,
+            "ds_exames": ds_exames
+        }
+    except Exception as e:
+        print(f"Erro ao buscar exames: {e}")
+        raise HTTPException(status_code=500, detail=f"Erro ao buscar exames: {str(e)}")
+
+@app.put("/api/exames/{nr_atendimento}")
+async def atualizar_exames_atendimento(nr_atendimento: int, request: Request):
+    """Atualiza os exames de um atendimento específico"""
+    try:
+        dados = await request.json()
+        ds_exames = dados.get("ds_exames", "")
+        
+        # Verificar se já existe um registro de exame
+        select_nr_seq_exame = get_exams.select_nr_seq_exame(nr_atendimento)
+        
+        if select_nr_seq_exame:
+            nr_seq_exame = select_nr_seq_exame[0][0]
+            # Atualizar exame existente
+            get_exams.update_exam(nr_seq_exame, ds_exames, "SISTEMA")
+            
+            # Processar códigos de exames se houver
+            codigosExame = []
+            qtdExame = []
+            
+            # Extrair códigos e quantidades do texto
+            import re
+            linhas = ds_exames.split('\n')
+            for linha in linhas:
+                # Padrão: CODIGO - DESCRICAO (QTDx) ou CODIGO - DESCRICAO
+                match = re.match(r'^([0-9]+\.[0-9]+\.[0-9]+-[0-9]+)\s*-\s*.+?(?:\s*\((\d+)x\))?$', linha.strip())
+                if match:
+                    codigo = match.group(1).replace('.', '').replace('-', '')
+                    quantidade = match.group(2) if match.group(2) else '1'
+                    codigosExame.append(codigo)
+                    qtdExame.append(quantidade)
+            
+            # Deletar itens anteriores e inserir novos
+            if codigosExame:
+                get_exams.deletar_exames_anteriores(nr_seq_exame)
+                for codigo, qtd in zip(codigosExame, qtdExame):
+                    codigo_verificado = get_exams.verifica_cd_exame(codigo)
+                    if codigo_verificado:
+                        get_exams.insert_exam_item(nr_seq_exame, codigo, qtd, "SISTEMA")
+            
+            return {
+                "message": "Exames atualizados com sucesso",
+                "nr_atendimento": nr_atendimento
+            }
+        else:
+            raise HTTPException(
+                status_code=404, 
+                detail="Nenhum registro de exame encontrado para este atendimento"
+            )
+            
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"Erro ao atualizar exames: {e}")
+        raise HTTPException(status_code=500, detail=f"Erro ao atualizar exames: {str(e)}")
