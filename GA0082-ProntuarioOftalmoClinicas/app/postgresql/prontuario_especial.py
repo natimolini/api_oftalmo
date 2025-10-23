@@ -207,8 +207,8 @@ async def buscar_todos_pacientes(termo_busca: str, limite: int = 50) -> List[Dic
                  WHERE ap.cd_pessoa_fisica = pf.cd_pessoa_fisica) as ultimo_atendimento
             FROM pessoa_fisica pf
             WHERE UPPER(pf.nm_pessoa_fisica) LIKE UPPER(:termo_busca || '%')
-            ORDER BY pf.nm_pessoa_fisica
         ) WHERE ROWNUM <= :limite
+        ORDER BY nm_pessoa_fisica
     """
     
     results = oraconn.execute_select(query, {

@@ -1,12 +1,14 @@
 class BuscaAvancada {
     constructor() {
         this.modal = null;
+        this.popupAtendimentos = null;
         this.abaAtiva = 'nome';
         this.init();
     }
 
     init() {
         this.criarModal();
+        this.criarPopupAtendimentos();
         this.bindEvents();
     }
 
@@ -52,8 +54,42 @@ class BuscaAvancada {
         document.body.appendChild(this.modal);
     }
 
+    criarPopupAtendimentos() {
+        this.popupAtendimentos = document.createElement('div');
+        this.popupAtendimentos.id = 'popup-atendimentos';
+        this.popupAtendimentos.className = 'popup-atendimentos-overlay';
+        this.popupAtendimentos.style.display = 'none';
+        
+        this.popupAtendimentos.innerHTML = `
+            <div class="popup-atendimentos-content">
+                <div class="popup-atendimentos-header">
+                    <h2 id="popup-atendimentos-titulo">Atendimentos do Paciente</h2>
+                    <button class="popup-atendimentos-close" type="button">&times;</button>
+                </div>
+                <div class="popup-atendimentos-body">
+                    <div id="popup-atendimentos-lista"></div>
+                </div>
+            </div>
+        `;
+        
+        document.body.appendChild(this.popupAtendimentos);
+        
+        // Aguardar o próximo ciclo do event loop para garantir que o elemento está no DOM
+        setTimeout(() => {
+            const closeBtn = this.popupAtendimentos.querySelector('.popup-atendimentos-close');
+            if (closeBtn) {
+                closeBtn.addEventListener('click', () => this.fecharPopupAtendimentos());
+            }
+            
+            this.popupAtendimentos.addEventListener('click', (e) => {
+                if (e.target === this.popupAtendimentos) {
+                    this.fecharPopupAtendimentos();
+                }
+            });
+        }, 0);
+    }
+
     bindEvents() {
-        // Fechar modal
         const closeBtn = this.modal.querySelector('.modal-busca-close');
         closeBtn.addEventListener('click', () => this.fechar());
 
@@ -63,13 +99,11 @@ class BuscaAvancada {
             }
         });
 
-        // Tabs
         const tabs = this.modal.querySelectorAll('.busca-tab');
         tabs.forEach(tab => {
             tab.addEventListener('click', () => this.trocarAba(tab.dataset.tab));
         });
 
-        // Busca por nome
         const nomeInput = document.getElementById('busca-nome-input');
         const nomeBtn = document.getElementById('busca-nome-btn');
 
@@ -80,7 +114,6 @@ class BuscaAvancada {
             }
         });
 
-        // Busca por nascimento
         const nascimentoInput = document.getElementById('busca-nascimento-input');
         const nascimentoBtn = document.getElementById('busca-nascimento-btn');
 
@@ -91,7 +124,6 @@ class BuscaAvancada {
             }
         });
 
-        // Máscara de data
         nascimentoInput.addEventListener('input', (e) => {
             let value = e.target.value.replace(/\D/g, '');
             if (value.length >= 2) {
@@ -105,13 +137,11 @@ class BuscaAvancada {
     }
 
     trocarAba(aba) {
-        // Atualizar tabs
         const tabs = this.modal.querySelectorAll('.busca-tab');
         tabs.forEach(tab => {
             tab.classList.toggle('active', tab.dataset.tab === aba);
         });
 
-        // Atualizar forms
         const forms = this.modal.querySelectorAll('.busca-form');
         forms.forEach(form => {
             form.classList.toggle('active', form.dataset.form === aba);
@@ -216,6 +246,11 @@ class BuscaAvancada {
                         </button>` : 
                         '<span style="color: #999; font-size: 0.9em;">Sem atendimento</span>'
                     }
+                    <button class="busca-item-btn btn-atendimentos" 
+                            data-pessoa="${paciente.cd_pessoa_fisica}"
+                            data-nome="${paciente.nm_pessoa_fisica}">
+                        Todos Atendimentos
+                    </button>
                     <button class="busca-item-btn btn-especial" 
                             data-pessoa="${paciente.cd_pessoa_fisica}"
                             data-nome="${paciente.nm_pessoa_fisica}">
@@ -227,12 +262,19 @@ class BuscaAvancada {
             lista.appendChild(item);
         });
 
-        // Adicionar eventos aos botões
         lista.querySelectorAll('.btn-prontuario').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const nrAtendimento = e.target.dataset.atendimento;
                 const cdPessoa = e.target.dataset.pessoa;
                 this.abrirProntuario(nrAtendimento, cdPessoa);
+            });
+        });
+
+        lista.querySelectorAll('.btn-atendimentos').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const cdPessoa = e.target.dataset.pessoa;
+                const nmPessoa = e.target.dataset.nome;
+                this.abrirListaAtendimentos(cdPessoa, nmPessoa);
             });
         });
 
@@ -245,13 +287,88 @@ class BuscaAvancada {
         });
     }
 
+    async abrirListaAtendimentos(cdPessoa, nmPessoa) {
+        if (!this.popupAtendimentos) {
+            console.error('Popup de atendimentos não foi criado');
+            return;
+        }
+
+        // Usar getElementById para garantir que pegamos o elemento correto
+        const lista = document.getElementById('popup-atendimentos-lista');
+        const titulo = document.getElementById('popup-atendimentos-titulo');
+        
+        if (!lista || !titulo) {
+            console.error('Elementos do popup não encontrados');
+            return;
+        }
+        
+        // Atualizar título
+        titulo.textContent = `Atendimentos - ${nmPessoa}`;
+        
+        // Mostrar popup
+        this.popupAtendimentos.style.display = 'flex';
+        lista.innerHTML = '<div class="atendimentos-loading">Carregando atendimentos...</div>';
+        
+        try {
+            console.log('Buscando atendimentos para:', cdPessoa);
+            const response = await fetch(`/api/lista-atendimentos/${cdPessoa}`);
+            
+            if (!response.ok) {
+                throw new Error(`Erro na requisição: ${response.status}`);
+            }
+            
+            const atendimentos = await response.json();
+            console.log('Atendimentos recebidos:', atendimentos);
+            
+            if (!atendimentos || atendimentos.length === 0) {
+                lista.innerHTML = '<div class="atendimentos-vazio">Nenhum atendimento encontrado</div>';
+                return;
+            }
+            
+            lista.innerHTML = '';
+            
+            atendimentos.forEach(atendimento => {
+                const item = document.createElement('div');
+                item.className = 'atendimento-item';
+                
+                const statusClass = atendimento.status === 'Atendido' ? 'status-atendido' : 'status-aguardando';
+                
+                item.innerHTML = `
+                    <div class="atendimento-info">
+                        <div class="atendimento-data">${atendimento.data}</div>
+                        <div class="atendimento-medico">Dr(a). ${atendimento.medico}</div>
+                    </div>
+                    <div class="atendimento-status ${statusClass}">
+                        ${atendimento.status}
+                    </div>
+                `;
+                
+                item.addEventListener('click', () => {
+                    this.abrirProntuario(atendimento.nr_atendimento, cdPessoa);
+                    this.fecharPopupAtendimentos();
+                });
+                
+                lista.appendChild(item);
+            });
+            
+        } catch (error) {
+            console.error('Erro ao carregar atendimentos:', error);
+            lista.innerHTML = '<div class="atendimentos-vazio">Erro ao carregar atendimentos: ' + error.message + '</div>';
+        }
+    }
+
+    fecharPopupAtendimentos() {
+        if (this.popupAtendimentos) {
+            this.popupAtendimentos.style.display = 'none';
+        }
+    }
+
     abrirProntuario(nrAtendimento, cdPessoa) {
         window.open(`/prontuario/${nrAtendimento}?cd_pessoa_fisica=${cdPessoa}`, '_blank');
         this.fechar();
     }
 
     abrirProntuarioEspecial(cdPessoa, nmPessoa) {
-        // Armazenar informação de que é prontuário especial
         sessionStorage.setItem('prontuario_especial', 'true');
         sessionStorage.setItem('cd_pessoa_fisica_especial', cdPessoa);
         sessionStorage.setItem('nm_pessoa_especial', nmPessoa);
@@ -272,7 +389,6 @@ class BuscaAvancada {
         this.modal.style.display = 'flex';
         document.body.style.overflow = 'hidden';
         
-        // Limpar campos
         document.getElementById('busca-nome-input').value = '';
         document.getElementById('busca-nascimento-input').value = '';
         this.limparResultados();

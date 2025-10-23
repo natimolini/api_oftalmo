@@ -2326,3 +2326,68 @@ async def exibir_prontuario_especial(request: Request):
         "prontuario": prontuario_existente,
         "section": "receituario"
     })
+
+
+
+@app.get("/api/lista-atendimentos/{cd_pessoa_fisica}")
+async def listar_atendimentos_paciente(cd_pessoa_fisica: str, request: Request):
+    """
+    Lista todos os atendimentos de um paciente com informações básicas
+    """
+    try:
+        cd_medico = request.session.get("cd_pessoa_fisica")
+        if not cd_medico:
+            raise HTTPException(status_code=401, detail="Usuário não autenticado")
+        
+        # Query corrigida: adiciona JOIN com agenda e ajusta filtro de especialidade
+        query = """
+            SELECT
+                TO_CHAR(ac.dt_agenda, 'DD/MM/YYYY HH24:MI') as dt_agenda,
+                ap.nr_atendimento,
+                ac.cd_medico_req as cd_medico,
+                CASE 
+                    WHEN oft.dt_fim_consulta IS NOT NULL THEN 'Atendido'
+                    ELSE 'Aguardando'
+                END as status
+            FROM atendimento_paciente ap
+            INNER JOIN agenda_consulta ac ON ac.nr_atendimento = ap.nr_atendimento
+            INNER JOIN agenda a ON a.cd_agenda = ac.cd_agenda  -- Adicionado JOIN com agenda
+            LEFT JOIN oft_consulta oft ON oft.nr_atendimento = ap.nr_atendimento
+            WHERE ap.cd_pessoa_fisica = :cd_pessoa_fisica
+              AND a.cd_especialidade = 18  -- Corrigido: filtro na tabela agenda
+              AND ac.nr_seq_oftalmo IS NOT NULL
+              AND ac.dt_agenda IS NOT NULL
+            ORDER BY ac.dt_agenda DESC
+        """
+        
+        results = oraconn.execute_select(query, {'cd_pessoa_fisica': cd_pessoa_fisica})
+        
+        atendimentos = []
+        for row in results:
+            cd_medico_req = row[2]
+            
+            # Buscar nome do médico usando a função existente
+            nm_medico = "Não informado"
+            if cd_medico_req:
+                try:
+                    nm_medico_result = get_medico.get_nm_guerra(cd_medico_req)
+                    if nm_medico_result:
+                        nm_medico = nm_medico_result
+                except Exception as e:
+                    logger.error(f"Erro ao buscar nome do médico {cd_medico_req}: {str(e)}")
+            
+            atendimentos.append({
+                'nr_atendimento': row[1],
+                'data': row[0],
+                'medico': nm_medico,
+                'status': row[3]
+            })
+        
+        logger.info(f"Encontrados {len(atendimentos)} atendimentos para paciente {cd_pessoa_fisica}")
+        return JSONResponse(content=atendimentos)
+        
+    except Exception as e:
+        logger.error(f"Erro ao listar atendimentos: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
