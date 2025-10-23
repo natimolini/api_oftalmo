@@ -223,21 +223,6 @@ header img, .container-header img {
     width: max-content;
 }
 
-/* Limitar a coluna T. Espera a 7 caracteres */
-#novaTabela td:nth-child(5) {
-    max-width: 70px !important;
-    width: 70px !important;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* Ajustar também a largura do cabeçalho correspondente */
-#novaTabela th:nth-child(5) {
-    max-width: 70px !important;
-    width: 70px !important;
-}
-
 /* Redução de altura do cabeçalho da tabela */
 #novaTabela th, 
 table thead th {
