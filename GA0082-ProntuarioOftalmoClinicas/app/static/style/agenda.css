@@ -248,6 +248,40 @@ th {
     cursor: pointer;
 }
 
+/* Botão de Busca Avançada */
+.busca-avancada-container {
+    display: flex;
+    align-items: center;
+    margin: 0 15px;
+}
+
+.btn-busca-avancada {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    background: linear-gradient(135deg, #2c8ef0 0%, #1a6bb8 100%);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.95em;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 8px rgba(44, 142, 240, 0.3);
+}
+
+.btn-busca-avancada:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px rgba(44, 142, 240, 0.5);
+    background: linear-gradient(135deg, #1a6bb8 0%, #0d4a7a 100%);
+}
+
+.btn-busca-avancada:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 8px rgba(44, 142, 240, 0.3);
+}
+
 @media (max-width: 1366px) {
     header {
         font-size: 1rem;

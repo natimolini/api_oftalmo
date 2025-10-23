@@ -6,9 +6,11 @@
     <title>Agenda</title>
     <link rel="stylesheet" href="../static/style/agenda.css" >
     <link rel="stylesheet" href="../static/style/agenda-compact.css?v=1.0">
+    <link rel="stylesheet" href="../static/style/busca-avancada.css">
     <script src="../static/js/popup-prontuario.js" defer></script>
     <script src="../static/js/horario-atual.js"></script>
     <script src="../static/js/estatisticas.js" defer></script>
+    <script src="../static/js/busca-avancada.js" defer></script>
     <link rel="stylesheet" href="../static/style/estatisticas.css">
     <script type="module" src="../static/js/flash_messages.js" defer></script>
 </head>
@@ -24,6 +26,13 @@
             <div class="medico">
                 <label for="Medico">Médico:</label>
                 <p class="nome-medico">{{ nm_guerra }}</p>
+            </div>
+
+            <!-- ADICIONAR BOTÃO DE BUSCA AVANÇADA -->
+            <div class="busca-avancada-container">
+                <button onclick="window.abrirBuscaAvancada()" class="btn-busca-avancada" title="Busca Avançada de Pacientes">
+                    🔍 Busca Avançada
+                </button>
             </div>
     
             <div class="buscar-recados">

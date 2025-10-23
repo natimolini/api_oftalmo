@@ -35,6 +35,7 @@ from app.oracledb.insert_update_dados import (
 from app.auth import authenticate_user, get_db_connection
 from app.oracledb.insert_update_dados import cirurgia
 from app.oracledb.get_dados import get_cirurgias
+from app.postgresql import prontuario_especial
 
 
 logging.basicConfig(level=logging.DEBUG, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -1769,42 +1770,50 @@ from fastapi.responses import JSONResponse
 @app.get("/api/historico-paciente/{cd_pessoa_fisica}")
 async def historico_paciente(cd_pessoa_fisica: str):
     try:
-        # Consultas (oft_consulta)
+        # Consultas normais (oft_consulta)
         consultas = get_consultas_por_paciente(cd_pessoa_fisica)
-
         historico = []
 
         for consulta in consultas:
             historico.append({
                 "data_consulta": consulta["data_consulta"],
                 "tipo": "normal",
-                "medico": formatar_nome_medico(consulta.get("medico", "")),  # ← APLICAR FORMATAÇÃO
-                "conteudo": formatar_conteudo_consulta(consulta)
+                "medico": formatar_nome_medico(consulta.get("medico", "")),
+                "conteudo": formatar_conteudo_consulta(consulta),
+                "nr_atendimento": consulta.get("nr_atendimento")
             })
 
-        # Consultas (paciente_alergia)
+        # Consultas antigas (paciente_alergia)
         consultas_antigas = get_consultas_antigas_alergia(cd_pessoa_fisica)
-
         for antiga in consultas_antigas:
             historico.append({
                 "data_consulta": antiga["data_consulta"],
                 "tipo": "anterior",
                 "medico": "",
-                "conteudo": antiga["ds_observacao"]  # já vem formatado
+                "conteudo": antiga["ds_observacao"] or "Sem informações"
             })
 
-        # Ordenar por data_consulta
-        def parse_data(data_str):
-            try:
-                return datetime.strptime(data_str, "%d/%m/%Y")
-            except:
-                return datetime.min
+        # Prontuários especiais (PostgreSQL)
+        prontuarios_especiais = await prontuario_especial.listar_prontuarios_especiais_paciente(int(cd_pessoa_fisica))
+        for especial in prontuarios_especiais:
+            historico.append({
+                "data_consulta": especial["data_consulta"],
+                "tipo": "especial",
+                "medico": especial.get("nm_medico", ""),
+                "cd_prontuario_especial": especial["cd_prontuario_especial"],
+                "conteudo": f"""
+                    <strong>Queixa:</strong> {especial.get('ds_anamnese', 'Não informado')}<br>
+                    <strong>Conduta:</strong> {especial.get('ds_conduta', 'Não informado')}<br>
+                    <strong>Receita:</strong> {especial.get('ds_observacao', 'Não informado')}
+                """
+            })
 
-        historico.sort(key=lambda x: parse_data(x["data_consulta"]))
+        # Ordenar por data
+        historico.sort(key=lambda x: x["data_consulta"], reverse=True)
 
         return JSONResponse(content=historico)
     except Exception as e:
-        print(f"[ERRO] Exception no endpoint historico-paciente: {e}")
+        logger.error(f"Erro ao buscar histórico: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
 		
 
@@ -1976,11 +1985,7 @@ async def atualizar_cirurgias_atendimento(nr_atendimento: int, request: Request)
                 "nr_atendimento": nr_atendimento
             }
         else:
-            raise HTTPException(
-                status_code=500, 
-                detail="Falha ao atualizar cirurgias"
-            )
-            
+            raise HTTPException(status_code=404, detail="Prontuário não encontrado")
     except HTTPException:
         raise
     except Exception as e:
@@ -2053,3 +2058,219 @@ def formatar_nome_medico(nm_medico):
         return "Irineu Antunes Neto"
     
     return nm_medico
+
+@app.post("/api/prontuario-especial/criar")
+async def criar_prontuario_especial_endpoint(request: Request):
+    """
+    Cria um novo prontuário especial (apenas receituário)
+    """
+    try:
+        dados = await request.json()
+        cd_medico = request.session.get("cd_pessoa_fisica")
+        nm_medico = request.session.get("nm_guerra")
+        nm_usuario = request.session.get("nm_usuario")
+        
+        if not cd_medico or not nm_usuario:
+            raise HTTPException(status_code=401, detail="Usuário não autenticado")
+        
+        cd_prontuario = await prontuario_especial.criar_prontuario_especial(
+            cd_pessoa_fisica=dados['cd_pessoa_fisica'],
+            nm_paciente=dados['nm_paciente'],
+            cd_medico=cd_medico,
+            nm_medico=nm_medico,
+            nm_usuario=nm_usuario,
+            ds_anamnese=dados.get('ds_anamnese'),
+            ds_conduta=dados.get('ds_conduta'),
+            ds_observacao=dados.get('ds_observacao'),
+            ds_observacao2=dados.get('ds_observacao2')
+        )
+        
+        return JSONResponse(content={
+            "status": "success",
+            "cd_prontuario_especial": cd_prontuario,  # Agora é int, não str
+            "mensagem": "Prontuário especial criado com sucesso"
+        })
+    except Exception as e:
+        logger.error(f"Erro ao criar prontuário especial: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.put("/api/prontuario-especial/atualizar/{cd_prontuario}")
+async def atualizar_prontuario_especial_endpoint(
+    cd_prontuario: int,  # Mudado de str para int
+    request: Request
+):
+    """
+    Atualiza um prontuário especial existente
+    """
+    try:
+        dados = await request.json()
+        nm_usuario = request.session.get("nm_usuario")
+        
+        if not nm_usuario:
+            raise HTTPException(status_code=401, detail="Usuário não autenticado")
+        
+        sucesso = await prontuario_especial.atualizar_prontuario_especial(
+            cd_prontuario_especial=cd_prontuario,
+            nm_usuario=nm_usuario,
+            ds_anamnese=dados.get('ds_anamnese'),
+            ds_conduta=dados.get('ds_conduta'),
+            ds_observacao=dados.get('ds_observacao'),
+            ds_observacao2=dados.get('ds_observacao2')
+        )
+        
+        if sucesso:
+            return JSONResponse(content={
+                "status": "success",
+                "mensagem": "Prontuário especial atualizado com sucesso"
+            })
+        else:
+            raise HTTPException(status_code=404, detail="Prontuário não encontrado")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Erro ao atualizar prontuário especial: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/prontuario-especial/{cd_prontuario}")
+async def buscar_prontuario_especial_endpoint(
+    cd_prontuario: int,  # Mudado de str para int
+    request: Request
+):
+    """
+    Busca um prontuário especial pelo código
+    """
+    try:
+        cd_medico = request.session.get("cd_pessoa_fisica")
+        if not cd_medico:
+            raise HTTPException(status_code=401, detail="Usuário não autenticado")
+        
+        prontuario = await prontuario_especial.buscar_prontuario_especial(cd_prontuario)
+        
+        if prontuario:
+            return JSONResponse(content=prontuario)
+        else:
+            raise HTTPException(status_code=404, detail="Prontuário não encontrado")
+    except Exception as e:
+        logger.error(f"Erro ao buscar prontuário especial: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get('/prontuario-especial', response_class=HTMLResponse)
+async def exibir_prontuario_especial(request: Request):
+    """
+    Exibe o prontuário especial (somente receituário)
+    """
+    cd_medico = request.session.get("cd_pessoa_fisica")
+    nm_guerra = request.session.get("nm_guerra")
+    nm_usuario = request.session.get("nm_usuario")
+    cd_pessoa_fisica = request.query_params.get('cd_pessoa_fisica')
+    cd_prontuario_especial = request.query_params.get('cd_prontuario')
+
+    if not cd_medico:
+        return RedirectResponse("/login", status_code=302)
+    
+    if not cd_pessoa_fisica:
+        return JSONResponse(
+            content={"message": "cd_pessoa_fisica não fornecido"}, 
+            status_code=400
+        )
+
+    # Buscar dados do paciente no Oracle
+    query = """
+        SELECT 
+            nm_pessoa_fisica,
+            TO_CHAR(dt_nascimento, 'DD/MM/YYYY') as dt_nascimento,
+            nr_cpf
+        FROM pessoa_fisica
+        WHERE cd_pessoa_fisica = :cd_pessoa_fisica
+    """
+    
+    from app.oracledb.get_dados.get_agenda import oraconn
+    result = oraconn.execute_select(query, {'cd_pessoa_fisica': cd_pessoa_fisica})
+    
+    if not result:
+        return JSONResponse(
+            content={"message": "Paciente não encontrado"}, 
+            status_code=404
+        )
+    
+    nm_paciente = result[0][0]
+    dt_nascimento = result[0][1]
+    nr_cpf = result[0][2]
+
+    # Se está editando um prontuário existente, buscar dados
+    prontuario_existente = None
+    if cd_prontuario_especial:
+        prontuario_existente = await prontuario_especial.buscar_prontuario_especial(
+            int(cd_prontuario_especial)
+        )
+
+    return templates.TemplateResponse("prontuario_especial.html", {
+        "request": request,
+        "cd_medico": cd_medico,
+        "nm_guerra": nm_guerra,
+        "nm_usuario": nm_usuario,
+        "cd_pessoa_fisica": cd_pessoa_fisica,
+        "nm_paciente": nm_paciente,
+        "dt_nascimento": dt_nascimento,
+        "nr_cpf": nr_cpf,
+        "cd_prontuario_especial": cd_prontuario_especial,
+        "prontuario": prontuario_existente,
+        "section": "receituario"
+    })
+
+@app.get("/api/buscar-todos-pacientes")
+async def buscar_todos_pacientes_endpoint(
+    termo: str = Query(..., min_length=3),
+    request: Request = None
+):
+    """
+    Busca pacientes por nome (todos, não apenas com atendimento)
+    """
+    try:
+        cd_medico = request.session.get("cd_pessoa_fisica")
+        if not cd_medico:
+            raise HTTPException(status_code=401, detail="Usuário não autenticado")
+        
+        pacientes = await prontuario_especial.buscar_todos_pacientes(termo)
+        return JSONResponse(content=pacientes)
+    except Exception as e:
+        logger.error(f"Erro ao buscar pacientes: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/buscar-pacientes-nascimento")
+async def buscar_pacientes_nascimento_endpoint(
+    data: str = Query(..., regex=r'^\d{2}/\d{2}/\d{4}$'),
+    request: Request = None
+):
+    """
+    Busca pacientes por data de nascimento (DD/MM/YYYY)
+    """
+    try:
+        cd_medico = request.session.get("cd_pessoa_fisica")
+        if not cd_medico:
+            raise HTTPException(status_code=401, detail="Usuário não autenticado")
+        
+        pacientes = await prontuario_especial.buscar_pacientes_por_nascimento(data)
+        return JSONResponse(content=pacientes)
+    except Exception as e:
+        logger.error(f"Erro ao buscar pacientes por nascimento: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/prontuarios-especiais-paciente/{cd_pessoa_fisica}")
+async def listar_prontuarios_especiais_endpoint(
+    cd_pessoa_fisica: int,
+    request: Request
+):
+    """
+    Lista todos os prontuários especiais de um paciente
+    """
+    try:
+        cd_medico = request.session.get("cd_pessoa_fisica")
+        if not cd_medico:
+            raise HTTPException(status_code=401, detail="Usuário não autenticado")
+        
+        prontuarios = await prontuario_especial.listar_prontuarios_especiais_paciente(cd_pessoa_fisica)
+        return JSONResponse(content=prontuarios)
+    except Exception as e:
+        logger.error(f"Erro ao listar prontuários especiais: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
