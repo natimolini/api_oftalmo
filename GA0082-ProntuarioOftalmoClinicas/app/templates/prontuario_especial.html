@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="pt-br">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Prontuário Especial - Receituário</title>
-    <link rel="stylesheet" href="../static/style/prontuario.css">
+
     <style>
         body {
             background: #f5f5f5;
@@ -36,7 +37,7 @@
             opacity: 0.95;
             font-size: 1.1em;
         }
-        
+
         .aviso-especial {
             background: #fff3cd;
             border-left: 4px solid #ffc107;
@@ -168,11 +169,17 @@
         }
 
         @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
         }
     </style>
 </head>
+
 <body>
     <div class="loading" id="loading">
         <div class="loading-content">
@@ -188,7 +195,7 @@
         </div>
 
         <div class="aviso-especial">
-            <strong>⚠️ Atenção:</strong> Este prontuário é especial e será salvo separadamente. 
+            <strong>⚠️ Atenção:</strong> Este prontuário é especial e será salvo separadamente.
             Apenas os campos de Anamnese, Conduta e Receituário estão disponíveis.
         </div>
 
@@ -196,42 +203,26 @@
             <form id="form-prontuario-especial">
                 <div class="secao">
                     <h2>Anamnese (Queixa)</h2>
-                    <textarea 
-                        id="ds_anamnese" 
-                        name="ds_anamnese" 
-                        rows="4"
-                        placeholder="Descreva a queixa do paciente..."
-                    >{{ prontuario.ds_anamnese if prontuario else '' }}</textarea>
+                    <textarea id="ds_anamnese" name="ds_anamnese" rows="4"
+                        placeholder="Descreva a queixa do paciente...">{{ prontuario.ds_anamnese if prontuario else '' }}</textarea>
                 </div>
 
                 <div class="secao">
                     <h2>Conduta</h2>
-                    <textarea 
-                        id="ds_conduta" 
-                        name="ds_conduta" 
-                        rows="4"
-                        placeholder="Descreva a conduta..."
-                    >{{ prontuario.ds_conduta if prontuario else '' }}</textarea>
+                    <textarea id="ds_conduta" name="ds_conduta" rows="4"
+                        placeholder="Descreva a conduta...">{{ prontuario.ds_conduta if prontuario else '' }}</textarea>
                 </div>
 
                 <div class="secao">
                     <h2>Receituário 1</h2>
-                    <textarea 
-                        id="ds_observacao" 
-                        name="ds_observacao" 
-                        rows="10"
-                        placeholder="Digite a primeira receita..."
-                    >{{ prontuario.ds_observacao if prontuario else '' }}</textarea>
+                    <textarea id="ds_observacao" name="ds_observacao" rows="10"
+                        placeholder="Digite a primeira receita...">{{ prontuario.ds_observacao if prontuario else '' }}</textarea>
                 </div>
 
                 <div class="secao">
                     <h2>Receituário 2 (Opcional)</h2>
-                    <textarea 
-                        id="ds_observacao2" 
-                        name="ds_observacao2" 
-                        rows="10"
-                        placeholder="Digite a segunda receita (opcional)..."
-                    >{{ prontuario.ds_observacao2 if prontuario else '' }}</textarea>
+                    <textarea id="ds_observacao2" name="ds_observacao2" rows="10"
+                        placeholder="Digite a segunda receita (opcional)...">{{ prontuario.ds_observacao2 if prontuario else '' }}</textarea>
                 </div>
             </form>
         </div>
@@ -250,9 +241,10 @@
     </div>
 
     <script>
-        const cdPessoaFisica = {{ cd_pessoa_fisica }};
+        // Declaração única das variáveis globais
+        const cdPessoaFisica = parseInt('{{ cd_pessoa_fisica }}');
         const nmPaciente = "{{ nm_paciente }}";
-        const cdProntuarioEspecial = {{ cd_prontuario_especial if cd_prontuario_especial else 'null' }};
+        const cdProntuarioEspecial = JSON.parse('{{ cd_prontuario_especial if cd_prontuario_especial else "null" }}');
 
         function showLoading() {
             document.getElementById('loading').classList.add('active');
@@ -263,27 +255,41 @@
         }
 
         async function salvarProntuarioEspecial() {
+            // Validar dados antes de enviar
+            if (!cdPessoaFisica || isNaN(cdPessoaFisica)) {
+                alert('❌ Erro: Código do paciente inválido');
+                return;
+            }
+
             const dados = {
                 cd_pessoa_fisica: cdPessoaFisica,
                 nm_paciente: nmPaciente,
-                ds_anamnese: document.getElementById('ds_anamnese').value,
-                ds_conduta: document.getElementById('ds_conduta').value,
-                ds_observacao: document.getElementById('ds_observacao').value,
-                ds_observacao2: document.getElementById('ds_observacao2').value
+                ds_anamnese: document.getElementById('ds_anamnese').value.trim(),
+                ds_conduta: document.getElementById('ds_conduta').value.trim(),
+                ds_observacao: document.getElementById('ds_observacao').value.trim(),
+                ds_observacao2: document.getElementById('ds_observacao2').value.trim()
             };
+
+            // Verificar se pelo menos um campo foi preenchido
+            if (!dados.ds_anamnese && !dados.ds_conduta && !dados.ds_observacao && !dados.ds_observacao2) {
+                alert('⚠️ Preencha pelo menos um campo antes de salvar');
+                return;
+            }
 
             showLoading();
 
             try {
                 let response;
-                
-                if (cdProntuarioEspecial) {
+
+                if (cdProntuarioEspecial && cdProntuarioEspecial !== null) {
+                    // Atualizar prontuário existente
                     response = await fetch(`/api/prontuario-especial/atualizar/${cdProntuarioEspecial}`, {
                         method: 'PUT',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(dados)
                     });
                 } else {
+                    // Criar novo prontuário
                     response = await fetch('/api/prontuario-especial/criar', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -291,37 +297,98 @@
                     });
                 }
 
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('Erro na resposta:', errorText);
+                    throw new Error(`Erro ${response.status}: ${response.statusText}`);
+                }
+
                 const resultado = await response.json();
 
-                if (response.ok && resultado.status === 'success') {
+                if (resultado.status === 'success') {
                     alert('✅ ' + resultado.mensagem);
-                    
+
+                    // Se foi criação, recarregar com o código do prontuário
                     if (!cdProntuarioEspecial && resultado.cd_prontuario_especial) {
                         window.location.href = `/prontuario-especial?cd_pessoa_fisica=${cdPessoaFisica}&cd_prontuario=${resultado.cd_prontuario_especial}`;
                     }
                 } else {
-                    alert('❌ Erro: ' + (resultado.mensagem || resultado.detail || 'Erro desconhecido'));
+                    throw new Error(resultado.mensagem || resultado.detail || 'Erro desconhecido');
                 }
             } catch (error) {
-                console.error('Erro:', error);
-                alert('❌ Erro ao salvar prontuário especial: ' + error.message);
+                console.error('Erro ao salvar:', error);
+                alert('❌ Erro ao salvar prontuário especial:\n' + error.message);
             } finally {
                 hideLoading();
             }
         }
 
         async function imprimirReceita() {
+            const receita1 = document.getElementById('ds_observacao').value.trim();
+            const receita2 = document.getElementById('ds_observacao2').value.trim();
+
+            if (!receita1 && !receita2) {
+                alert('⚠️ Não há receitas para imprimir');
+                return;
+            }
+
             alert('🚧 Funcionalidade de impressão em desenvolvimento');
             // TODO: Implementar impressão usando a mesma lógica do receituário normal
+            // Pode usar a mesma estrutura de app/static/js/imprimir-pdf-receita.js
         }
 
         // Auto-resize textareas
         document.querySelectorAll('textarea').forEach(textarea => {
-            textarea.addEventListener('input', function() {
+            // Ajustar altura inicial
+            textarea.style.height = 'auto';
+            textarea.style.height = (textarea.scrollHeight) + 'px';
+
+            // Ajustar altura ao digitar
+            textarea.addEventListener('input', function () {
                 this.style.height = 'auto';
                 this.style.height = (this.scrollHeight) + 'px';
             });
         });
+
+        // Atalhos de teclado
+        document.addEventListener('keydown', function(e) {
+            // Ctrl + S para salvar
+            if (e.ctrlKey && e.key === 's') {
+                e.preventDefault();
+                salvarProntuarioEspecial();
+            }
+            
+            // Ctrl + P para imprimir
+            if (e.ctrlKey && e.key === 'p') {
+                e.preventDefault();
+                imprimirReceita();
+            }
+        });
+
+        // Aviso ao fechar sem salvar (se houver alterações)
+        let formAlterado = false;
+        
+        document.querySelectorAll('textarea').forEach(textarea => {
+            textarea.addEventListener('input', () => {
+                formAlterado = true;
+            });
+        });
+
+        window.addEventListener('beforeunload', (e) => {
+            if (formAlterado) {
+                e.preventDefault();
+                e.returnValue = '';
+                return '';
+            }
+        });
+
+        // Limpar flag ao salvar
+        const originalSalvar = salvarProntuarioEspecial;
+        window.salvarProntuarioEspecial = async function() {
+            await originalSalvar();
+            formAlterado = false;
+        };
     </script>
 </body>
+
 </html>
