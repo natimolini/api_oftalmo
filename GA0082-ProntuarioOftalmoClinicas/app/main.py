@@ -1858,7 +1858,7 @@ async def historico_paciente(cd_pessoa_fisica: str):
             except:
                 return datetime.min
         
-        historico.sort(key=lambda x: parse_data(x.get("data_consulta", "")), reverse=True)
+        historico.sort(key=lambda x: parse_data(x.get("data_consulta", "")), reverse=False)
 
         logger.info(f"Total de registros no histórico: {len(historico)}")
         return JSONResponse(content=historico)
