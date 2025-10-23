@@ -158,7 +158,7 @@ def formatar_data(data_iso):
     """Formata uma data para o formato brasileiro DD/MM/AAAA.
 
     Args:
-        data_iso: A data no formato ISO 8601 (AAAA-MM-DD HH:MM:SS) ou um objeto datetime.
+        data_iso: A data no formato ISO 8601 (AAAA-MM-DD HH:MM:SS), datetime, ou DD/MM/YYYY
 
     Returns:
         Uma string com a data formatada para o Brasil.
@@ -166,18 +166,38 @@ def formatar_data(data_iso):
     if data_iso is None:
         return "Não informado"
 
+    # Se já é um objeto datetime, apenas formata
     if isinstance(data_iso, datetime):
-        # Se já é um objeto datetime, apenas formata
         data_formatada = data_iso.strftime('%d/%m/%Y')
-    else:
+        return data_formatada
+    
+    # Se for string, tentar diferentes formatos
+    if isinstance(data_iso, str):
+        # Se já está no formato DD/MM/YYYY, retornar direto
+        if '/' in data_iso and len(data_iso) == 10:
+            try:
+                # Validar se é uma data válida
+                datetime.strptime(data_iso, '%d/%m/%Y')
+                return data_iso
+            except ValueError:
+                pass
+        
+        # Tentar formato completo: YYYY-MM-DD HH:MM:SS
         try:
-            # Tenta converter caso seja uma string
             data = datetime.strptime(data_iso, '%Y-%m-%d %H:%M:%S')
             data_formatada = data.strftime('%d/%m/%Y')
+            return data_formatada
         except ValueError:
-            # Caso o formato seja apenas 'AAAA-MM-DD'
+            pass
+        
+        # Tentar formato simples: YYYY-MM-DD
+        try:
             data = datetime.strptime(data_iso, '%Y-%m-%d')
             data_formatada = data.strftime('%d/%m/%Y')
-
-    return data_formatada
+            return data_formatada
+        except ValueError:
+            pass
+    
+    # Se nenhum formato funcionou, retornar a string original
+    return str(data_iso)
 

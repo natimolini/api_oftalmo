@@ -240,14 +240,34 @@
             100% { transform: rotate(360deg); }
         }
 
-        /* Estilos da lista de medicamentos */
+        /* Estilos da lista de medicamentos - ALTURA MÁXIMA 90PX */
         .lista-medicamento-protocolo {
             flex: 1;
-            max-height: none;
-            overflow-y: auto;
+            max-height: 90px; /* ← LIMITADO A 90PX */
+            min-height: 90px; /* ← ALTURA FIXA */
+            overflow-y: auto; /* ← BARRA DE ROLAGEM */
             border: 2px solid #e0e0e0;
             border-radius: 8px;
             padding: 10px;
+        }
+
+        /* Estilizar barra de rolagem */
+        .lista-medicamento-protocolo::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .lista-medicamento-protocolo::-webkit-scrollbar-track {
+            background: #f0f0f0;
+            border-radius: 4px;
+        }
+
+        .lista-medicamento-protocolo::-webkit-scrollbar-thumb {
+            background: #2c8ef0;
+            border-radius: 4px;
+        }
+
+        .lista-medicamento-protocolo::-webkit-scrollbar-thumb:hover {
+            background: #1a4d7a;
         }
 
         .lista-medicamento-protocolo ul {
@@ -257,11 +277,12 @@
         }
 
         .lista-medicamento-protocolo li {
-            padding: 10px;
-            margin-bottom: 5px;
+            padding: 8px;
+            margin-bottom: 3px;
             cursor: pointer;
             border-radius: 4px;
             transition: background 0.3s;
+            font-size: 0.9em;
         }
 
         .lista-medicamento-protocolo li:hover {
@@ -285,9 +306,43 @@
             flex-direction: column;
         }
 
+        /* TEXTAREA COM ALTURA 4X MAIOR (360px) E FONTE MAIOR */
         .receita-pane textarea {
             flex: 1;
             width: 100%;
+            max-height: 360px; /* ← 4X MAIOR (90px × 4 = 360px) */
+            min-height: 360px; /* ← ALTURA FIXA */
+            overflow-y: auto; /* ← BARRA DE ROLAGEM */
+            font-size: 1.1em; /* ← FONTE AUMENTADA */
+            font-family: 'Arial', sans-serif;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            resize: none; /* ← IMPEDE REDIMENSIONAMENTO MANUAL */
+        }
+
+        .receita-pane textarea:focus {
+            outline: none;
+            border-color: #2c8ef0;
+        }
+
+        /* Estilizar barra de rolagem do textarea */
+        .receita-pane textarea::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .receita-pane textarea::-webkit-scrollbar-track {
+            background: #f0f0f0;
+            border-radius: 4px;
+        }
+
+        .receita-pane textarea::-webkit-scrollbar-thumb {
+            background: #2c8ef0;
+            border-radius: 4px;
+        }
+
+        .receita-pane textarea::-webkit-scrollbar-thumb:hover {
+            background: #1a4d7a;
         }
 
         /* Flash message styling */
@@ -444,6 +499,8 @@
         const nmPaciente = "{{ nm_paciente }}";
         const cdProntuarioEspecial = JSON.parse('{{ cd_prontuario_especial if cd_prontuario_especial else "null" }}');        const dtNascimento = "{{ dt_nascimento }}";
         const nrCpf = "{{ nr_cpf }}";
+
+        console.log('Dados carregados:', { cdPessoaFisica, nmPaciente, cdProntuarioEspecial, dtNascimento, nrCpf });
 
         // Gerenciamento de medicamentos simplificado
         let medicamentos = [];
@@ -654,14 +711,20 @@
         }
 
         async function imprimirReceita() {
+            console.log('Função imprimirReceita chamada');
+            
             const receita1 = document.getElementById('receita').value.trim();
             const receita2 = document.getElementById('receita2').value.trim();
             const qtdCopias = parseInt(document.getElementById('qtd-copias').value) || 1;
+
+            console.log('Dados:', { receita1, receita2, qtdCopias, nmPaciente, dtNascimento, nrCpf });
 
             const activeTab = document.querySelector('.receita-tab.active');
             const activeTabId = activeTab ? activeTab.dataset.tab : 'receita1';
             
             const receitaAtiva = activeTabId === 'receita1' ? receita1 : receita2;
+
+            console.log('Receita ativa:', receitaAtiva);
 
             if (!receitaAtiva) {
                 exibirMensagem('⚠️ Não há receita para imprimir na aba selecionada', 'warning');
@@ -676,6 +739,8 @@
             showLoading();
 
             try {
+                console.log('Enviando requisição para /gerar-pdf-receita');
+                
                 const response = await fetch('/gerar-pdf-receita', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -688,8 +753,11 @@
                     })
                 });
 
+                console.log('Status da resposta:', response.status);
+
                 if (response.ok) {
                     const htmlContent = await response.text();
+                    console.log('HTML recebido, tamanho:', htmlContent.length);
                     
                     const iframe = document.createElement('iframe');
                     iframe.style.position = 'absolute';
@@ -704,11 +772,13 @@
                     iframeDoc.write(htmlContent);
                     iframeDoc.close();
 
-                    iframe.onload = () => {
+                    iframe.contentWindow.addEventListener('load', () => {
+                        console.log('Iframe carregado, iniciando impressão');
                         setTimeout(() => {
                             try {
                                 iframe.contentWindow.focus();
                                 iframe.contentWindow.print();
+                                console.log('Diálogo de impressão aberto');
                             } catch (e) {
                                 console.error("Erro ao imprimir:", e);
                                 exibirMensagem("❌ Não foi possível abrir o diálogo de impressão", "error");
@@ -716,17 +786,20 @@
                             
                             setTimeout(() => {
                                 document.body.removeChild(iframe);
+                                console.log('Iframe removido');
                             }, 1000);
-                        }, 300);
-                    };
+                        }, 500);
+                    });
 
                     exibirMensagem('📄 Preparando impressão...', 'success');
                 } else {
-                    throw new Error('Erro ao gerar PDF');
+                    const errorText = await response.text();
+                    console.error('Erro na resposta:', errorText);
+                    throw new Error(`Erro ${response.status}: ${errorText}`);
                 }
             } catch (error) {
                 console.error('Erro ao imprimir:', error);
-                exibirMensagem('❌ Erro ao imprimir receita', 'error');
+                exibirMensagem('❌ Erro ao imprimir receita: ' + error.message, 'error');
             } finally {
                 hideLoading();
             }

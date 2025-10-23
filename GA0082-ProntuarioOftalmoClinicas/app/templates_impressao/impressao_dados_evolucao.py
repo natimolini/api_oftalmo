@@ -200,12 +200,16 @@ def retornar_html_receita(receita, nm_paciente, dt_nascimento, nr_cpf, nr_copias
     """
     Gera HTML de receita usando template modular
     """
+    from datetime import datetime
+    
     # Dividir a receita em itens individuais
     itens_receita = [item.strip() for item in receita.split('\n\n') if item.strip()]
     
-    # Formatar dados
+    # Formatar dados - CORRIGIR AQUI
     data_atual = datetime.now()
     data_formatada = data_atual.strftime("%d de %B de %Y")
+    
+    # Formatar data de nascimento
     data_nascimento_formatada = formatar_data(dt_nascimento)
     
     # Processar cada item da receita
@@ -266,19 +270,48 @@ def retornar_html_exames(exames, nm_paciente, ds_convenio, dt_nascimento, nr_cpf
 
 
 def formatar_data(data_iso):
-    """Formata uma data no formato ISO 8601 para o formato brasileiro DD/MM/AAAA.
+    """Formata uma data para o formato brasileiro DD/MM/AAAA.
 
     Args:
-        data_iso: A data no formato ISO 8601 (AAAA-MM-DD HH:MM:SS).
+        data_iso: A data no formato ISO 8601 (AAAA-MM-DD HH:MM:SS), datetime, ou DD/MM/YYYY
 
     Returns:
-        A string com a data formatada para o Brasil.
+        Uma string com a data formatada para o Brasil.
     """
-
     if data_iso is None:
-        data = 'Não informado'
-    else:
-        data = datetime.strptime(data_iso, '%Y-%m-%d %H:%M:%S')
-        data_formatada = data.strftime('%d/%m/%Y')
+        return "Não informado"
 
-    return data_formatada
+    # Se já é um objeto datetime, apenas formata
+    if isinstance(data_iso, datetime):
+        data_formatada = data_iso.strftime('%d/%m/%Y')
+        return data_formatada
+    
+    # Se for string, tentar diferentes formatos
+    if isinstance(data_iso, str):
+        # Se já está no formato DD/MM/YYYY, retornar direto
+        if '/' in data_iso and len(data_iso) == 10:
+            try:
+                # Validar se é uma data válida
+                datetime.strptime(data_iso, '%d/%m/%Y')
+                return data_iso
+            except ValueError:
+                pass
+        
+        # Tentar formato completo: YYYY-MM-DD HH:MM:SS
+        try:
+            data = datetime.strptime(data_iso, '%Y-%m-%d %H:%M:%S')
+            data_formatada = data.strftime('%d/%m/%Y')
+            return data_formatada
+        except ValueError:
+            pass
+        
+        # Tentar formato simples: YYYY-MM-DD
+        try:
+            data = datetime.strptime(data_iso, '%Y-%m-%d')
+            data_formatada = data.strftime('%d/%m/%Y')
+            return data_formatada
+        except ValueError:
+            pass
+    
+    # Se nenhum formato funcionou, retornar a string original
+    return str(data_iso)

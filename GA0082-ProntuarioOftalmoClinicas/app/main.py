@@ -1267,19 +1267,30 @@ async def gerar_pdf_receita(request: Request):
     try:
         dados = await request.json()
         receita = dados.get("receita")  
-        nm_paciente = dados.get("nmPessoaFisica")
-        dt_nascimento = dados.get("dataNascimento")
-        nr_cpf = dados.get("dataCpf")
+        nm_paciente = dados.get("nm_pessoa_fisica")  # ← CORRIGIR NOME DO CAMPO
+        dt_nascimento = dados.get("data_nascimento")  # ← CORRIGIR NOME DO CAMPO
+        nr_cpf = dados.get("data_cpf")  # ← CORRIGIR NOME DO CAMPO
+        nr_copias = dados.get("nr_copias", 1)  # ← ADICIONAR SUPORTE A CÓPIAS
+
+        logger.info(f"Gerando receita: {nm_paciente}, {dt_nascimento}, {nr_cpf}, cópias: {nr_copias}")
 
         try:
-            html_pdf = impressao_dados_evolucao.retornar_html_receita(receita, nm_paciente, dt_nascimento, nr_cpf)
+            html_pdf = impressao_dados_evolucao.retornar_html_receita(
+                receita, 
+                nm_paciente, 
+                dt_nascimento, 
+                nr_cpf,
+                nr_copias
+            )
 
             return HTMLResponse(content=html_pdf, status_code=200)
         except Exception as e:
-            print(f'Erro ao tentar gerar arquivo PDF: {e}')
+            logger.error(f'Erro ao tentar gerar arquivo PDF: {e}')
+            raise HTTPException(status_code=500, detail=str(e))
 
     except Exception as e:
-        return {"erro": f"Erro ao gerar o PDF: {str(e)}"}
+        logger.error(f"Erro ao processar requisição: {e}")
+        raise HTTPException(status_code=500, detail=f"Erro ao gerar o PDF: {str(e)}")
     
 
 @app.post("/gerar-pdf-exames")
