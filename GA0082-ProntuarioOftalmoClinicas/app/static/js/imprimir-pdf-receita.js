@@ -40,84 +40,75 @@ document.addEventListener('DOMContentLoaded', () => {
             receita = textareaReceita.value.trim();
         }
 
-        return { receita, nmPessoaFisica, dataNascimento, dataCpf };
+        // Retornar com os nomes padronizados
+        return { 
+            receita, 
+            nm_pessoa_fisica: nmPessoaFisica,  // ← Padronizado
+            data_nascimento: dataNascimento,    // ← Padronizado
+            data_cpf: dataCpf                   // ← Padronizado
+        };
     };
 
     window.enviarDadosReceita = async (dados) => {
         try {
+            // Capturar número de cópias
+            const qtdCopiasInput = document.getElementById('qtd-copias');
+            const nr_copias = qtdCopiasInput ? parseInt(qtdCopiasInput.value) || 1 : 1;
+
+            // Adicionar número de cópias aos dados
+            const dadosCompletos = {
+                ...dados,
+                nr_copias: nr_copias
+            };
+
+            console.log('Enviando dados para impressão:', dadosCompletos);
+
             const response = await fetch('/gerar-pdf-receita', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(dados),
+                body: JSON.stringify(dadosCompletos),
             });
 
             if (response.ok) {
-                const qtdCopiasElement = document.getElementById("qtd-copias");
-                const qtdPaginas = qtdCopiasElement ? parseInt(qtdCopiasElement.value) || 1 : 1; // Default para 1 se o elemento não existir
                 const htmlContent = await response.text();
 
                 const iframe = document.createElement('iframe');
-                iframe.style.display = 'none'; 
+                iframe.style.position = 'absolute';
+                iframe.style.width = '0';
+                iframe.style.height = '0';
+                iframe.style.border = 'none';
                 document.body.appendChild(iframe);
 
-                const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+                const iframeDoc = iframe.contentWindow.document;
                 iframeDoc.open();
+                iframeDoc.write(htmlContent);
+                iframeDoc.close();
 
-                if (qtdPaginas > 3){
-                    exibirMensagem("O LIMITE MÁXIMO DE CÓPIAS É 3","error")
-                }
-                else if (qtdPaginas < 1){
-                    exibirMensagem("Defina um número de cópias","error")
-                }
-                else{
-                    for (let i=0;i < qtdPaginas; i++){
-                        iframeDoc.write(htmlContent);
-                    }
-                    iframeDoc.close();
-                }
+                iframe.contentWindow.addEventListener('load', () => {
+                    setTimeout(() => {
+                        try {
+                            iframe.contentWindow.focus();
+                            iframe.contentWindow.print();
+                        } catch (e) {
+                            console.error("Erro ao imprimir:", e);
+                            exibirMensagem("Não foi possível abrir o diálogo de impressão", "error");
+                        }
 
-                iframe.onload = () => {
-                    // Garantir que o documento está completamente carregado
-                    if (iframe.contentWindow.document.readyState === 'complete') {
-                        // Pequeno delay para garantir que o navegador está pronto
                         setTimeout(() => {
-                            try {
-                                iframe.contentWindow.focus();
-                                iframe.contentWindow.print();
-                            } catch (e) {
-                                console.error("Erro ao imprimir:", e);
-                                alert("Não foi possível abrir o diálogo de impressão. Por favor, tente novamente.");
-                            }
-                            
-                            setTimeout(() => {
-                                document.body.removeChild(iframe);
-                            }, 1000);
-                        }, 300);
-                    } else {
-                        // Se ainda não estiver carregado, aguarde
-                        iframe.contentWindow.addEventListener('load', () => {
-                            setTimeout(() => {
-                                try {
-                                    iframe.contentWindow.focus();
-                                    iframe.contentWindow.print();
-                                } catch (e) {
-                                    console.error("Erro ao imprimir:", e);
-                                    alert("Não foi possível abrir o diálogo de impressão. Por favor, tente novamente.");
-                                }
-                                
-                                setTimeout(() => {
-                                    document.body.removeChild(iframe);
-                                }, 1000);
-                            }, 300);
-                        });
-                    }
-                };
+                            document.body.removeChild(iframe);
+                        }, 1000);
+                    }, 500);
+                });
+
+                exibirMensagem('Documento preparado para impressão!', 'success');
             } else {
-                console.error('Erro ao gerar o PDF:', response);
-                exibirMensagem("Erro ao gerar o PDF.", "error");
+                const errorText = await response.text();
+                console.error('Erro na resposta:', errorText);
+                exibirMensagem('Erro ao gerar o PDF da receita', 'error');
             }
-        } catch (erro) {
-            console.error('Erro ao enviar dados:', erro);
+        } catch (error) {
+            console.error('Erro ao enviar dados:', error);
+            exibirMensagem('Erro ao processar a solicitação', 'error');
         }
     };
 
