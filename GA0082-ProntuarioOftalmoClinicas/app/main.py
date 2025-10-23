@@ -2109,7 +2109,7 @@ async def criar_prontuario_especial_endpoint(request: Request):
             nm_medico=nm_medico,
             nm_usuario=nm_usuario,
             ds_anamnese=dados.get('ds_anamnese'),
-            ds_conduta=dados.get('ds_conduta'),
+            ds_conduta=dados.get('ds_conduta', ''),  # Pode ser vazio
             ds_observacao=dados.get('ds_observacao'),
             ds_observacao2=dados.get('ds_observacao2')
         )
