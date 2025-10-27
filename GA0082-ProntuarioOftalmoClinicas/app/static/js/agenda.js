@@ -1,4 +1,5 @@
 import { exibirMensagem } from './flash_messages.js';
+import { podeAbrirProntuario, registrarAberturaProntuario } from './prontuario-click-control.js';
 
 // Função para formatar a data no formato "Dia da semana, DD de Mês de YYYY"
 function formatarData(data) {
@@ -455,7 +456,10 @@ async function atualizarAgenda() {
                     
                     tr.addEventListener('click', async function(event) {
                         // Se o clique foi no botão de status, não abre o prontuário
-                        if (event.target.closest('.btn-comp-aguardando')) return;
+                        if (event.target.closest('.btn-comp-aguardando') || 
+                            event.target.closest('.btn-comp-executada')) {
+                            return;
+                        }
 
                         const nrAtendimento = this.querySelector('td[data-nr-atendimento]').getAttribute('data-nr-atendimento');
                         const cdPessoaFisica = this.querySelector('td[data-cd-pessoa-fisica]').getAttribute('data-cd-pessoa-fisica');
@@ -465,8 +469,21 @@ async function atualizarAgenda() {
                             return;
                         }
                     
+                        // Verificar se pode abrir prontuário
+                        const verificacao = podeAbrirProntuario();
+                        if (!verificacao.pode) {
+                            exibirMensagem(
+                                `Aguarde ${verificacao.tempoRestante} segundos antes de abrir outro prontuário`, 
+                                "warning"
+                            );
+                            return;
+                        }
+
+                        // Registrar abertura ANTES de tentar abrir
+                        registrarAberturaProntuario();
+                        
                         exibirMensagem("Abrindo Prontuário... \n O Prontuario será aberto em uma nova Janela", "info");
-                    
+
                         try {
                             const resposta = await fetch(`/prontuario/${nrAtendimento}?cd_pessoa_fisica=${cdPessoaFisica}`);
                             const contentType = resposta.headers.get('content-type');
@@ -481,7 +498,7 @@ async function atualizarAgenda() {
                             }
                         } catch (error) {
                             console.error("Erro ao buscar prontuário:", error);
-                            exibirMensagem("Erro ao buscar prontuário", "error");
+                            exibirMensagem("Erro ao abrir prontuário", "error");
                         }
                     });
                 });
