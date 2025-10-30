@@ -76,6 +76,7 @@ class EditarExamesBusca {
         document.getElementById('btn-salvar').addEventListener('click', () => this.salvarDados());
         document.getElementById('btn-limpar').addEventListener('click', () => this.limparFormulario());
         document.getElementById('btn-imprimir-prontuario').addEventListener('click', () => this.imprimirProntuario());
+        document.getElementById('btn-imprimir-resumo').addEventListener('click', () => this.imprimirResumo());
 
         // Detectar mudanças nos textareas
         const textareas = ['textarea-exames', 'textarea-cirurgias'];
@@ -501,11 +502,117 @@ class EditarExamesBusca {
             document.getElementById('print-cirurgia').textContent = this.dadosEvolucaoAtual.cirurgias || 'Não informado';
             document.getElementById('print-lente').textContent = this.dadosEvolucaoAtual.lente_contato || 'Não informado';
 
+            // ADICIONAR classe ao body para identificar o tipo de impressão
+            document.body.classList.add('imprimindo-prontuario');
+            
             // Imprimir
             window.print();
+            
+            // REMOVER a classe após a impressão
+            setTimeout(() => {
+                document.body.classList.remove('imprimindo-prontuario');
+            }, 1000);
+            
         } catch (error) {
             console.error('Erro ao imprimir:', error);
             this.exibirMensagem('Erro ao preparar impressão', 'error');
+            // Remover classe em caso de erro
+            document.body.classList.remove('imprimindo-prontuario');
+        }
+    }
+
+    async imprimirResumo() {
+        if (!this.dadosPacienteAtual || !this.dadosPacienteAtual.cd_pessoa_fisica) {
+            this.exibirMensagem('Nenhum paciente selecionado', 'error');
+            return;
+        }
+
+        try {
+            console.log('Buscando histórico do paciente:', this.dadosPacienteAtual.cd_pessoa_fisica);
+            
+            // Buscar histórico do paciente
+            const response = await fetch(`/api/historico-paciente/${this.dadosPacienteAtual.cd_pessoa_fisica}`);
+            
+            if (!response.ok) {
+                throw new Error(`Erro ao buscar histórico: ${response.status} ${response.statusText}`);
+            }
+
+            const historico = await response.json();
+            console.log('Histórico recebido:', historico);
+
+            if (!historico || historico.length === 0) {
+                this.exibirMensagem('Nenhum histórico encontrado para este paciente', 'error');
+                return;
+            }
+
+            // Preencher dados do cabeçalho
+            document.getElementById('print-resumo-nome').textContent = this.dadosPacienteAtual.nm_pessoa_fisica || '-';
+            document.getElementById('print-resumo-nascimento').textContent = this.dadosPacienteAtual.dt_nascimento || '-';
+            document.getElementById('print-resumo-cpf').textContent = this.dadosPacienteAtual.nr_cpf || '-';
+            
+            const dataAtual = new Date();
+            document.getElementById('print-resumo-data-documento').textContent = dataAtual.toLocaleDateString('pt-BR');
+            document.getElementById('print-resumo-hora-documento').textContent = dataAtual.toLocaleTimeString('pt-BR', { 
+                hour: '2-digit', 
+                minute: '2-digit' 
+            });
+
+            // Montar conteúdo do histórico
+            const conteudoResumo = document.getElementById('impressao-resumo-conteudo');
+            conteudoResumo.innerHTML = '';
+
+            historico.forEach((consulta, index) => {
+                console.log(`Processando consulta ${index + 1}:`, consulta);
+                
+                const consultaDiv = document.createElement('div');
+                consultaDiv.className = 'impressao-consulta';
+
+                let consultaHTML = `
+                    <div class="impressao-consulta-header">
+                        <h3>Consulta - ${consulta.data_consulta || 'Data não informada'}</h3>
+                        <span class="impressao-consulta-status">${consulta.tipo === 'normal' ? 'Consulta Normal' : 
+                                                                   consulta.tipo === 'anterior' ? 'Registro Anterior' : 
+                                                                   'Prontuário Especial'}</span>
+                    </div>
+                    <div class="impressao-consulta-info">
+                        ${consulta.nr_atendimento ? `<strong>Nº Atendimento:</strong> ${consulta.nr_atendimento} | ` : ''}
+                        ${consulta.medico ? `<strong>Médico:</strong> ${consulta.medico}` : ''}
+                    </div>
+                `;
+
+                // Adicionar conteúdo formatado
+                if (consulta.conteudo) {
+                    // O conteúdo já vem formatado do backend
+                    const conteudoFormatado = consulta.conteudo.replace(/\n/g, '<br>');
+                    consultaHTML += `
+                        <div class="impressao-consulta-campo">
+                            ${conteudoFormatado}
+                        </div>
+                    `;
+                }
+
+                consultaDiv.innerHTML = consultaHTML;
+                conteudoResumo.appendChild(consultaDiv);
+            });
+
+            console.log('Conteúdo de resumo montado, preparando para impressão');
+
+            // ADICIONAR classe ao body para identificar o tipo de impressão
+            document.body.classList.add('imprimindo-resumo');
+            
+            // Imprimir
+            window.print();
+            
+            // REMOVER a classe após a impressão
+            setTimeout(() => {
+                document.body.classList.remove('imprimindo-resumo');
+            }, 1000);
+            
+        } catch (error) {
+            console.error('Erro ao imprimir resumo:', error);
+            this.exibirMensagem('Erro ao preparar impressão do resumo: ' + error.message, 'error');
+            // Remover classe em caso de erro
+            document.body.classList.remove('imprimindo-resumo');
         }
     }
 

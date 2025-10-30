@@ -2604,3 +2604,4 @@ async def get_evolucao_completa(nr_atendimento: int, request: Request):
             status_code=500, 
             detail=f"Erro ao buscar dados de evolução: {str(e)}"
         )
+

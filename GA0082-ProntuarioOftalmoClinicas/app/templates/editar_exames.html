@@ -58,13 +58,22 @@
             <div class="dados-paciente-container" id="dados-paciente-container" style="display: none;">
                 <div class="dados-paciente-header">
                     <h2>Dados do Paciente</h2>
-                    <button class="btn-imprimir" id="btn-imprimir-prontuario">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/>
-                            <path d="M6 14h12v8H6z"/>
-                        </svg>
-                        Imprimir Prontuário
-                    </button>
+                    <div class="botoes-impressao-grupo">
+                        <button class="btn-imprimir" id="btn-imprimir-prontuario">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/>
+                                <path d="M6 14h12v8H6z"/>
+                            </svg>
+                            Imprimir Prontuário
+                        </button>
+                        <button class="btn-imprimir btn-imprimir-resumo" id="btn-imprimir-resumo">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/>
+                                <path d="M6 14h12v8H6z"/>
+                            </svg>
+                            Imprimir Resumo
+                        </button>
+                    </div>
                 </div>
                 <div class="dados-paciente-grid">
                     <div class="dados-paciente-item">
@@ -228,6 +237,41 @@
             <div class="impressao-secao">
                 <h3>Lente de Contato</h3>
                 <div class="impressao-conteudo" id="print-lente"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Template de Impressão do Resumo -->
+    <div id="impressao-resumo-template" style="display: none;">
+        <div class="impressao-container">
+            <div class="impressao-header">
+                <div class="impressao-logo">
+                    <h2>RESUMO DO HISTÓRICO DO PACIENTE</h2>
+                </div>
+                <div class="impressao-dados-header">
+                    <div class="impressao-dados-item">
+                        <strong>Paciente:</strong> <span id="print-resumo-nome"></span>
+                    </div>
+                    <div class="impressao-dados-item">
+                        <strong>Data Nascimento:</strong> <span id="print-resumo-nascimento"></span>
+                    </div>
+                    <div class="impressao-dados-item">
+                        <strong>CPF:</strong> <span id="print-resumo-cpf"></span>
+                    </div>
+                    <div class="impressao-dados-item">
+                        <strong>Data Documento:</strong> <span id="print-resumo-data-documento"></span>
+                    </div>
+                    <div class="impressao-dados-item">
+                        <strong>Hora Documento:</strong> <span id="print-resumo-hora-documento"></span>
+                    </div>
+                    <div class="impressao-dados-item">
+                        <strong>Médico:</strong> DR. Irineu Antunes Neto
+                    </div>
+                </div>
+            </div>
+
+            <div id="impressao-resumo-conteudo" class="impressao-resumo-historico">
+                <!-- O conteúdo do histórico será inserido aqui -->
             </div>
         </div>
     </div>

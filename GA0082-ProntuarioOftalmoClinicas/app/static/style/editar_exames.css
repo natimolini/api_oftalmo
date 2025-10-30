@@ -613,6 +613,12 @@ button:disabled {
     color: white;
 }
 
+.botoes-impressao-grupo {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
 .btn-imprimir {
     display: flex;
     align-items: center;
@@ -633,38 +639,12 @@ button:disabled {
     box-shadow: 0 4px 8px rgba(0,0,0,0.2);
 }
 
-.btn-imprimir svg {
-    width: 20px;
-    height: 20px;
+.btn-imprimir-resumo {
+    background: #e8f4f8;
+    color: #0066cc;
 }
 
-.dados-paciente-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 15px;
-}
-
-.dados-paciente-item {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-
-.dados-paciente-item label {
-    font-size: 0.9em;
-    opacity: 0.9;
-    font-weight: 600;
-}
-
-.dados-paciente-item span {
-    font-size: 1.1em;
-    font-weight: 500;
-    background: rgba(5, 7, 16, 0.1);
-    padding: 8px 12px;
-    border-radius: 4px;
-}
-
-/* Estilos de impressão */
+/* Estilos para impressão */
 @media print {
     /* Reseta o corpo e o html */
     body, html {
@@ -678,12 +658,134 @@ button:disabled {
         display: none !important;
     }
     
-    /* MOSTRA APENAS o template de impressão e seus filhos */
-    /* Isso sobrescreve o 'display: none !important' acima e o style="display: none" do HTML */
-    #impressao-template {
+    /* IMPORTANTE: Criar classes específicas para cada tipo de impressão */
+    body.imprimindo-prontuario #impressao-template {
         display: block !important;
         padding-top: 0; 
         margin-top: 0;
+    }
+
+    body.imprimindo-resumo #impressao-resumo-template {
+        display: block !important;
+        padding-top: 0;
+        margin-top: 0;
+    }
+
+    /* Garantir que o outro template permaneça escondido */
+    body.imprimindo-prontuario #impressao-resumo-template,
+    body.imprimindo-resumo #impressao-template {
+        display: none !important;
+    }
+
+    .impressao-consulta {
+        page-break-inside: avoid;
+        margin-bottom: 30px;
+        border: 1px solid #ddd;
+        padding: 15px;
+    }
+
+    .impressao-consulta-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid #333;
+    }
+
+    .impressao-consulta-header h3 {
+        margin: 0;
+        font-size: 14pt;
+        color: #333;
+    }
+
+    .impressao-consulta-status {
+        font-weight: bold;
+        color: #2c8ef0;
+    }
+
+    .impressao-consulta-info {
+        margin-bottom: 15px;
+        font-size: 11pt;
+        color: #666;
+    }
+
+    .impressao-consulta-campo {
+        margin-bottom: 15px;
+        line-height: 1.6;
+    }
+
+    .impressao-consulta-campo strong {
+        display: inline-block;
+        margin-right: 5px;
+        color: #333;
+        font-size: 11pt;
+    }
+
+    .impressao-consulta-campo p,
+    .impressao-consulta-campo br {
+        margin: 5px 0;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+    }
+
+    .impressao-resumo-historico {
+        font-family: Arial, sans-serif;
+        font-size: 12pt;
+        line-height: 1.6;
+        color: #000;
+    }
+
+    .impressao-consulta {
+        page-break-inside: avoid;
+        margin-bottom: 30px;
+        border: 1px solid #ddd;
+        padding: 15px;
+    }
+
+    .impressao-consulta-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid #333;
+    }
+
+    .impressao-consulta-header h3 {
+        margin: 0;
+        font-size: 14pt;
+        color: #333;
+    }
+
+    .impressao-consulta-status {
+        font-weight: bold;
+        color: #2c8ef0;
+    }
+
+    .impressao-consulta-info {
+        margin-bottom: 15px;
+        font-size: 11pt;
+        color: #666;
+    }
+
+    .impressao-consulta-campo {
+        margin-bottom: 15px;
+        line-height: 1.6;
+    }
+
+    .impressao-consulta-campo strong {
+        display: inline-block;
+        margin-right: 5px;
+        color: #333;
+        font-size: 11pt;
+    }
+
+    .impressao-consulta-campo p,
+    .impressao-consulta-campo br {
+        margin: 5px 0;
+        white-space: pre-wrap;
+        word-wrap: break-word;
     }
 }
 
@@ -763,25 +865,64 @@ button:disabled {
     font-style: italic;
 }
 
-/* Responsividade */
-@media (max-width: 768px) {
-    .busca-item,
-    .atendimento-item {
-        flex-direction: column;
-        align-items: flex-start;
+/* Estilos para impressão do resumo */
+@media print {
+    .impressao-resumo-historico {
+        font-family: Arial, sans-serif;
+        font-size: 12pt;
+        line-height: 1.6;
+        color: #000;
     }
 
-    .busca-item-acoes,
-    .atendimento-acoes {
-        width: 100%;
-        justify-content: flex-start;
+    .impressao-consulta {
+        page-break-inside: avoid;
+        margin-bottom: 30px;
+        border: 1px solid #ddd;
+        padding: 15px;
     }
-    
-    .busca-tabs {
-        flex-direction: column;
+
+    .impressao-consulta-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid #333;
     }
-    
-    .busca-tab {
-        text-align: left;
+
+    .impressao-consulta-header h3 {
+        margin: 0;
+        font-size: 14pt;
+        color: #333;
+    }
+
+    .impressao-consulta-status {
+        font-weight: bold;
+        color: #2c8ef0;
+    }
+
+    .impressao-consulta-info {
+        margin-bottom: 15px;
+        font-size: 11pt;
+        color: #666;
+    }
+
+    .impressao-consulta-campo {
+        margin-bottom: 15px;
+        line-height: 1.6;
+    }
+
+    .impressao-consulta-campo strong {
+        display: inline-block;
+        margin-right: 5px;
+        color: #333;
+        font-size: 11pt;
+    }
+
+    .impressao-consulta-campo p,
+    .impressao-consulta-campo br {
+        margin: 5px 0;
+        white-space: pre-wrap;
+        word-wrap: break-word;
     }
 }
