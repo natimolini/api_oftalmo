@@ -665,6 +665,7 @@ button:disabled {
 }
 
 /* Estilos de impressão */
+/* Estilos de impressão */
 @media print {
     body * {
         visibility: hidden;
@@ -688,34 +689,36 @@ button:disabled {
     font-family: Arial, sans-serif;
     max-width: 210mm;
     margin: 0 auto;
-    padding: 20mm;
+    padding: 10mm; /* Reduzido para economizar espaço */
     background: white;
     color: #000;
-    font-size: 0.65em; /* Reduzindo a fonte base em 35% (1 - 0.35 = 0.65) */
+    font-size: 0.65em; /* Mantém a redução de 35% da base */
 }
 
 .impressao-header {
     border-bottom: 3px solid #1a4d7a;
-    padding-bottom: 15px;
-    margin-bottom: 20px;
+    padding-bottom: 10px; /* Reduzido de 15px */
+    margin-bottom: 15px; /* Reduzido de 20px */
 }
 
 .impressao-logo h2 {
     color: #1a4d7a;
     margin: 0 0 15px 0;
     text-align: center;
-    font-size: 1.8em; /* Manter este valor em 'em' para que ele seja relativo ao novo font-size do container */
+    font-size: 1.8em; /* Relativo ao container */
 }
 
 .impressao-dados-header {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
-    font-size: 1em; /* Ajuste para ser relativo ao novo font-size do container, ou um valor menor se necessário */
+    /* Alterado para 4 colunas para economizar espaço vertical */
+    grid-template-columns: repeat(4, 1fr); 
+    gap: 2px 10px; /* Reduzido o espaçamento entre linhas */
+    /* Aumentado em 20% (relativo ao 1em do conteúdo) */
+    font-size: 1.2em; 
 }
 
 .impressao-dados-item {
-    padding: 5px 0;
+    padding: 2px 0; /* Reduzido de 5px */
 }
 
 .impressao-dados-item strong {
@@ -724,29 +727,32 @@ button:disabled {
 }
 
 .impressao-secao {
-    margin-bottom: 20px;
+    margin-bottom: 10px; /* Reduzido de 20px */
     page-break-inside: avoid;
 }
 
 .impressao-secao h3 {
-    background: #1a4d7a;
-    color: white;
-    padding: 8px 12px;
-    margin: 0 0 10px 0;
-    border-radius: 4px;
-    font-size: 1.1em; /* Manter este valor em 'em' para que ele seja relativo */
+    /* Alterado para ser preto e economizar espaço */
+    background: none; 
+    color: #000; /* Alterado para preto, como solicitado */
+    padding: 0; /* Removido padding */
+    margin: 0 0 5px 0; /* Margem ajustada */
+    border-radius: 0; /* Removido border-radius */
+    border-bottom: 2px solid #1a4d7a; /* Adicionado um sublinhado */
+    padding-bottom: 3px; /* Espaço para o sublinhado */
+    font-size: 1.1em;
 }
 
 .impressao-conteudo {
     border: 1px solid #ddd;
-    padding: 12px;
-    min-height: 40px;
+    padding: 8px; /* Reduzido de 12px */
+    min-height: auto; /* Removido min-height */
     border-radius: 4px;
     background: #f9f9f9;
     white-space: pre-wrap;
     word-wrap: break-word;
-    font-size: 1em; /* Manter este valor em 'em' para que ele seja relativo */
-    line-height: 1.6;
+    font-size: 1em; /* Fonte base do conteúdo */
+    line-height: 1.5; /* Reduzido de 1.6 */
 }
 
 .impressao-conteudo:empty::before {
