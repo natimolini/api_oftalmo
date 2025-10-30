@@ -710,8 +710,10 @@ document.getElementById('btn-imprimir-agenda').addEventListener('click', async (
     const tbody = document.getElementById('impressao-agenda-tbody');
     tbody.innerHTML = "";
 
-    // agenda.data: array de arrays, colunas: [0]=hora, [5]=nome, [7]=convenio, [1]=tipo
-    agenda.data.forEach(linha => {
+    // agenda.data: array de arrays, colunas: [0]=hora, [5]=nome, [7]=convenio, [1]=tipo, [2]=comp
+    agenda.data
+        .filter(linha => linha[2] !== "Cancelada")
+        .forEach(linha => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td>${linha[0] || ""}</td>
