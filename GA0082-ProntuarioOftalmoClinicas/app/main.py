@@ -2391,3 +2391,216 @@ async def listar_atendimentos_paciente(cd_pessoa_fisica: str, request: Request):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+
+@app.get("/api/dados-paciente-atendimento/{nr_atendimento}")
+async def get_dados_paciente_atendimento(nr_atendimento: int, request: Request):
+    """
+    Retorna dados do paciente e informações do atendimento
+    """
+    try:
+        cd_medico = request.session.get("cd_pessoa_fisica")
+        if not cd_medico:
+            raise HTTPException(status_code=401, detail="Usuário não autenticado")
+        
+        # Query para buscar dados do paciente e atendimento
+        query = """
+            SELECT 
+                pf.nm_pessoa_fisica,
+                TO_CHAR(pf.dt_nascimento, 'DD/MM/YYYY') as dt_nascimento,
+                pf.nr_cpf,
+                TO_CHAR(ac.dt_agenda, 'DD/MM/YYYY') as dt_atendimento,
+                pf.cd_pessoa_fisica,
+                ap.nr_atendimento
+            FROM atendimento_paciente ap
+            INNER JOIN pessoa_fisica pf ON pf.cd_pessoa_fisica = ap.cd_pessoa_fisica
+            INNER JOIN agenda_consulta ac ON ac.nr_atendimento = ap.nr_atendimento
+            WHERE ap.nr_atendimento = :nr_atendimento
+        """
+        
+        result = oraconn.execute_select(query, {'nr_atendimento': nr_atendimento})
+        
+        if not result or len(result) == 0:
+            raise HTTPException(
+                status_code=404, 
+                detail="Dados do paciente não encontrados para este atendimento"
+            )
+        
+        row = result[0]
+        dados_paciente = {
+            "nm_pessoa_fisica": row[0] or "",
+            "dt_nascimento": row[1] or "",
+            "nr_cpf": row[2] or "",
+            "dt_atendimento": row[3] or "",
+            "cd_pessoa_fisica": str(row[4]) if row[4] else "",
+            "nr_atendimento": str(row[5]) if row[5] else ""
+        }
+        
+        return JSONResponse(content=dados_paciente)
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Erro ao buscar dados do paciente: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Erro ao buscar dados: {str(e)}")
+
+
+@app.get("/api/evolucao-completa/{nr_atendimento}")
+async def get_evolucao_completa(nr_atendimento: int, request: Request):
+    """
+    Retorna todos os dados de evolução para impressão
+    Inclui refração dinâmica, estática e outros dados do prontuário
+    """
+    try:
+        cd_medico = request.session.get("cd_pessoa_fisica")
+        if not cd_medico:
+            raise HTTPException(status_code=401, detail="Usuário não autenticado")
+        
+        # Buscar dados de evolução completos
+        evolucao_data = get_evolucao.get_evolucao_data(nr_atendimento)
+        
+        if not evolucao_data:
+            return JSONResponse(content={
+                "nr_atendimento": nr_atendimento,
+                "message": "Nenhum dado de evolução encontrado"
+            })
+        
+        # Buscar dados adicionais que podem não estar na evolução básica
+        refracao_completa = get_ultima_refracao.get_ultima_refracao(nr_atendimento)
+        
+        # Buscar dados individuais (mesma forma que é feito ao carregar o prontuário)
+        ds_anamnese = get_anamnese.get_ds_anamnese(nr_atendimento)
+        ds_acuidade_visual = get_acuidade_visual.get_ds_acuidade_visual(nr_atendimento)
+        ds_lentes = get_lentes.get_ds_lentes(nr_atendimento)
+        
+        # Formatar refração como string (mesmo formato usado no prontuário)
+        refracao_formatada = ""
+        if refracao_completa:
+            (vl_od_pl_ard_esf, vl_od_pl_ard_cil, vl_od_pl_ard_eixo,
+             vl_oe_pl_ard_esf, vl_oe_pl_ard_cil, vl_oe_pl_ard_eixo,
+             vl_adicao, ds_observacao) = refracao_completa
+            
+            # Formatar refração dinâmica se houver dados
+            if any([vl_od_pl_ard_esf, vl_od_pl_ard_cil, vl_od_pl_ard_eixo, 
+                    vl_oe_pl_ard_esf, vl_oe_pl_ard_cil, vl_oe_pl_ard_eixo, vl_adicao]):
+                partes_refracao = ["Óculos:"]
+                
+                # OD (Olho Direito)
+                if vl_od_pl_ard_esf or vl_od_pl_ard_cil or vl_od_pl_ard_eixo:
+                    od_parts = []
+                    if vl_od_pl_ard_esf:
+                        od_parts.append(f"OD: {locale.format_string('%+0.2f', float(vl_od_pl_ard_esf))}")
+                    if vl_od_pl_ard_cil:
+                        od_parts.append(f"/ {locale.format_string('%+0.2f', float(vl_od_pl_ard_cil))}")
+                    if vl_od_pl_ard_eixo:
+                        od_parts.append(f"x {vl_od_pl_ard_eixo}°")
+                    partes_refracao.append(" ".join(od_parts))
+                
+                # OE (Olho Esquerdo)
+                if vl_oe_pl_ard_esf or vl_oe_pl_ard_cil or vl_oe_pl_ard_eixo:
+                    oe_parts = []
+                    if vl_oe_pl_ard_esf:
+                        oe_parts.append(f"OE: {locale.format_string('%+0.2f', float(vl_oe_pl_ard_esf))}")
+                    if vl_oe_pl_ard_cil:
+                        oe_parts.append(f"/ {locale.format_string('%+0.2f', float(vl_oe_pl_ard_cil))}")
+                    if vl_oe_pl_ard_eixo:
+                        oe_parts.append(f"x {vl_oe_pl_ard_eixo}°")
+                    partes_refracao.append(" ".join(oe_parts))
+                
+                # Adição
+                if vl_adicao:
+                    partes_refracao.append(f"A={locale.format_string('%+0.2f', float(vl_adicao))}")
+                
+                refracao_formatada = " ".join(partes_refracao)
+                
+                # Adicionar observação se houver
+                if ds_observacao:
+                    refracao_formatada += f"\nOBS: {ds_observacao}"
+        
+        # Verificar se há refração estática
+        refracao_estatica = ""
+        if evolucao_data.get('vl_od_pl_are_esf') or evolucao_data.get('vl_od_pl_are_cil') or \
+           evolucao_data.get('vl_oe_pl_are_esf') or evolucao_data.get('vl_oe_pl_are_cil'):
+            
+            partes_estatica = ["Óculos:"]
+            
+            # OD Estática
+            if evolucao_data.get('vl_od_pl_are_esf') or evolucao_data.get('vl_od_pl_are_cil') or \
+               evolucao_data.get('vl_od_pl_are_eixo'):
+                od_parts = []
+                if evolucao_data.get('vl_od_pl_are_esf'):
+                    od_parts.append(f"OD: {locale.format_string('%+0.2f', float(evolucao_data['vl_od_pl_are_esf']))}")
+                if evolucao_data.get('vl_od_pl_are_cil'):
+                    od_parts.append(f"/ {locale.format_string('%+0.2f', float(evolucao_data['vl_od_pl_are_cil']))}")
+                if evolucao_data.get('vl_od_pl_are_eixo'):
+                    od_parts.append(f"x {evolucao_data['vl_od_pl_are_eixo']}°")
+                partes_estatica.append(" ".join(od_parts))
+            
+            # OE Estática
+            if evolucao_data.get('vl_oe_pl_are_esf') or evolucao_data.get('vl_oe_pl_are_cil') or \
+               evolucao_data.get('vl_oe_pl_are_eixo'):
+                oe_parts = []
+                if evolucao_data.get('vl_oe_pl_are_esf'):
+                    oe_parts.append(f"OE: {locale.format_string('%+0.2f', float(evolucao_data['vl_oe_pl_are_esf']))}")
+                if evolucao_data.get('vl_oe_pl_are_cil'):
+                    oe_parts.append(f"/ {locale.format_string('%+0.2f', float(evolucao_data['vl_oe_pl_are_cil']))}")
+                if evolucao_data.get('vl_oe_pl_are_eixo'):
+                    oe_parts.append(f"x {evolucao_data['vl_oe_pl_are_eixo']}°")
+                partes_estatica.append(" ".join(oe_parts))
+            
+            refracao_estatica = " ".join(partes_estatica)
+            
+            # Adicionar observação se houver
+            if evolucao_data.get('obs_refracao'):
+                refracao_estatica += f"\nOBS: {evolucao_data['obs_refracao']}"
+        
+        # Usar refração estática se existir, senão usar dinâmica
+        refracao_final = refracao_estatica if refracao_estatica else refracao_formatada
+        
+        dados_completos = {
+            "nr_atendimento": nr_atendimento,
+            
+            # Dados formatados para exibição (mesmos nomes que o frontend espera)
+            "queixa_paciente": ds_anamnese or evolucao_data.get('queixa', ''),
+            "refracao": refracao_final,
+            "acuidade_visual": ds_acuidade_visual or evolucao_data.get('acuidade', ''),
+            "pressao": evolucao_data.get('pressao', ''),
+            "diagnostico": evolucao_data.get('diagnostico', ''),
+            "conduta": evolucao_data.get('conduta', ''),
+            "exames": evolucao_data.get('exames', ''),
+            "lente_contato": ds_lentes or '',
+            
+            # Dados brutos de refração (para uso interno se necessário)
+            "vl_od_pl_ard_esf": evolucao_data.get('vl_od_pl_ard_esf', ''),
+            "vl_od_pl_ard_cil": evolucao_data.get('vl_od_pl_ard_cil', ''),
+            "vl_od_pl_ard_eixo": evolucao_data.get('vl_od_pl_ard_eixo', ''),
+            "vl_oe_pl_ard_esf": evolucao_data.get('vl_oe_pl_ard_esf', ''),
+            "vl_oe_pl_ard_cil": evolucao_data.get('vl_oe_pl_ard_cil', ''),
+            "vl_oe_pl_ard_eixo": evolucao_data.get('vl_oe_pl_ard_eixo', ''),
+            "vl_adicao": evolucao_data.get('vl_adicao', ''),
+            "vl_od_pl_are_esf": evolucao_data.get('vl_od_pl_are_esf', ''),
+            "vl_od_pl_are_cil": evolucao_data.get('vl_od_pl_are_cil', ''),
+            "vl_od_pl_are_eixo": evolucao_data.get('vl_od_pl_are_eixo', ''),
+            "vl_oe_pl_are_esf": evolucao_data.get('vl_oe_pl_are_esf', ''),
+            "vl_oe_pl_are_cil": evolucao_data.get('vl_oe_pl_are_cil', ''),
+            "vl_oe_pl_are_eixo": evolucao_data.get('vl_oe_pl_are_eixo', ''),
+            "obs_refracao": evolucao_data.get('obs_refracao', ''),
+        }
+        
+        # Buscar cirurgias
+        try:
+            ds_cirurgias = get_cirurgias.get_ds_cirurgias(nr_atendimento)
+            dados_completos["cirurgias"] = ds_cirurgias or ''
+        except Exception as e:
+            logger.warning(f"Erro ao buscar cirurgias: {str(e)}")
+            dados_completos["cirurgias"] = ''
+        
+        return JSONResponse(content=dados_completos)
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Erro ao buscar evolução completa: {str(e)}")
+        raise HTTPException(
+            status_code=500, 
+            detail=f"Erro ao buscar dados de evolução: {str(e)}"
+        )

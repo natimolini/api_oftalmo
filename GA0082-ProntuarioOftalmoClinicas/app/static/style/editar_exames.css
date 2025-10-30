@@ -591,6 +591,184 @@ button:disabled {
     color: #666;
 }
 
+/* Estilos para dados do paciente */
+.dados-paciente-container {
+    margin: 20px 0;
+    padding: 20px;
+    background: linear-gradient(135deg, #1a4d7a 0%, #2c8ef0 100%);
+    border-radius: 8px;
+    color: white;
+}
+
+.dados-paciente-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.dados-paciente-header h2 {
+    margin: 0;
+    font-size: 1.5em;
+    color: white;
+}
+
+.btn-imprimir {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    background: white;
+    color: #1a4d7a;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.3s;
+}
+
+.btn-imprimir:hover {
+    background: #f0f0f0;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+}
+
+.btn-imprimir svg {
+    width: 20px;
+    height: 20px;
+}
+
+.dados-paciente-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 15px;
+}
+
+.dados-paciente-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.dados-paciente-item label {
+    font-size: 0.9em;
+    opacity: 0.9;
+    font-weight: 600;
+}
+
+.dados-paciente-item span {
+    font-size: 1.1em;
+    font-weight: 500;
+    background: rgba(5, 7, 16, 0.1);
+    padding: 8px 12px;
+    border-radius: 4px;
+}
+
+/* Estilos de impressão */
+@media print {
+    body * {
+        visibility: hidden;
+    }
+    
+    #impressao-template,
+    #impressao-template * {
+        visibility: visible;
+    }
+    
+    #impressao-template {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        display: block !important;
+    }
+}
+
+.impressao-container {
+    font-family: Arial, sans-serif;
+    max-width: 210mm;
+    margin: 0 auto;
+    padding: 20mm;
+    background: white;
+    color: #000;
+    font-size: 0.65em; /* Reduzindo a fonte base em 35% (1 - 0.35 = 0.65) */
+}
+
+.impressao-header {
+    border-bottom: 3px solid #1a4d7a;
+    padding-bottom: 15px;
+    margin-bottom: 20px;
+}
+
+.impressao-logo h2 {
+    color: #1a4d7a;
+    margin: 0 0 15px 0;
+    text-align: center;
+    font-size: 1.8em; /* Manter este valor em 'em' para que ele seja relativo ao novo font-size do container */
+}
+
+.impressao-dados-header {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    font-size: 1em; /* Ajuste para ser relativo ao novo font-size do container, ou um valor menor se necessário */
+}
+
+.impressao-dados-item {
+    padding: 5px 0;
+}
+
+.impressao-dados-item strong {
+    color: #1a4d7a;
+    margin-right: 5px;
+}
+
+.impressao-secao {
+    margin-bottom: 20px;
+    page-break-inside: avoid;
+}
+
+.impressao-secao h3 {
+    background: #1a4d7a;
+    color: white;
+    padding: 8px 12px;
+    margin: 0 0 10px 0;
+    border-radius: 4px;
+    font-size: 1.1em; /* Manter este valor em 'em' para que ele seja relativo */
+}
+
+.impressao-conteudo {
+    border: 1px solid #ddd;
+    padding: 12px;
+    min-height: 40px;
+    border-radius: 4px;
+    background: #f9f9f9;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    font-size: 1em; /* Manter este valor em 'em' para que ele seja relativo */
+    line-height: 1.6;
+}
+
+.impressao-conteudo:empty::before {
+    content: "Não informado";
+    color: #999;
+    font-style: italic;
+}
+
+@media print {
+    .impressao-container {
+        padding: 10mm;
+    }
+    
+    .impressao-secao {
+        page-break-inside: avoid;
+    }
+    
+    .impressao-header {
+        page-break-after: avoid;
+    }
+}
+
 /* Responsividade */
 @media (max-width: 768px) {
     .busca-item,

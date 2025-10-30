@@ -54,8 +54,44 @@
                 </div>
             </div>
 
+            <!-- Dados do Paciente -->
+            <div class="dados-paciente-container" id="dados-paciente-container" style="display: none;">
+                <div class="dados-paciente-header">
+                    <h2>Dados do Paciente</h2>
+                    <button class="btn-imprimir" id="btn-imprimir-prontuario">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/>
+                            <path d="M6 14h12v8H6z"/>
+                        </svg>
+                        Imprimir Prontuário
+                    </button>
+                </div>
+                <div class="dados-paciente-grid">
+                    <div class="dados-paciente-item">
+                        <label>Nome:</label>
+                        <span id="paciente-nome">-</span>
+                    </div>
+                    <div class="dados-paciente-item">
+                        <label>Data de Nascimento:</label>
+                        <span id="paciente-nascimento">-</span>
+                    </div>
+                    <div class="dados-paciente-item">
+                        <label>CPF:</label>
+                        <span id="paciente-cpf">-</span>
+                    </div>
+                    <div class="dados-paciente-item">
+                        <label>Data do Atendimento:</label>
+                        <span id="paciente-data-atendimento">-</span>
+                    </div>
+                    <div class="dados-paciente-item">
+                        <label>Nº Atendimento:</label>
+                        <span id="paciente-nr-atendimento">-</span>
+                    </div>
+                </div>
+            </div>
+
             <!-- Sistema de Abas de Edição -->
-            <div class="tabs-container">
+            <div class="tabs-container" id="tabs-edicao-container" style="display: none;">
                 <div class="tabs-header">
                     <button class="tab-button active" data-tab="exames">Exames</button>
                     <button class="tab-button" data-tab="cirurgias">Cirurgias</button>
@@ -95,7 +131,7 @@
                 </div>
             </div>
 
-            <div class="button-group">
+            <div class="button-group" id="button-group-container" style="display: none;">
                 <button id="btn-salvar" class="btn-success" disabled>Salvar</button>
                 <button id="btn-limpar" class="btn-secondary">Limpar</button>
             </div>
@@ -113,6 +149,85 @@
             </div>
             <div class="popup-atendimentos-body">
                 <div id="popup-atendimentos-lista"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Template de Impressão -->
+<div id="impressao-template" style="display: none;">
+        <div class="impressao-container">
+            <div class="impressao-header">
+                <div class="impressao-logo">
+                    <h2>PRONTUÁRIO DO PACIENTE</h2> </div>
+                <div class="impressao-dados-header">
+                    <div class="impressao-dados-item">
+                        <strong>Nº Atendimento:</strong> <span id="print-nr-atendimento"></span>
+                    </div>
+                    <div class="impressao-dados-item">
+                        <strong>Paciente:</strong> <span id="print-nome"></span>
+                    </div>
+                    <div class="impressao-dados-item">
+                        <strong>Data Atendimento:</strong> <span id="print-data-atendimento"></span>
+                    </div>
+                    <div class="impressao-dados-item">
+                        <strong>Data Documento:</strong> <span id="print-data-documento"></span>
+                    </div>
+                    <div class="impressao-dados-item">
+                        <strong>Hora Documento:</strong> <span id="print-hora-documento"></span>
+                    </div>
+                    <div class="impressao-dados-item">
+                        <strong>Data Nascimento:</strong> <span id="print-nascimento"></span>
+                    </div>
+                    <div class="impressao-dados-item">
+                        <strong>Idade:</strong> <span id="print-idade"></span>
+                    </div>
+                    <div class="impressao-dados-item">
+                        <strong>Sexo:</strong> <span id="print-sexo"></span>
+                    </div>
+                    <div class="impressao-dados-item">
+                        <strong>Médico:</strong> DR. Irineu Antunes Neto
+                    </div>
+                </div>
+            </div>
+
+            <div class="impressao-secao">
+                <h3>QP</h3>
+                <div class="impressao-conteudo" id="print-qp"></div>
+            </div>
+
+            <div class="impressao-secao">
+                <h3>REF OD e OE</h3>
+                <div class="impressao-conteudo" id="print-refracao"></div>
+            </div>
+
+            <div class="impressao-secao">
+                <h3>AV OD e OE</h3>
+                <div class="impressao-conteudo" id="print-acuidade"></div>
+            </div>
+
+            <div class="impressao-secao">
+                <h3>Diagnóstico</h3>
+                <div class="impressao-conteudo" id="print-diagnostico"></div>
+            </div>
+
+            <div class="impressao-secao">
+                <h3>Exames</h3>
+                <div class="impressao-conteudo" id="print-exames"></div>
+            </div>
+
+            <div class="impressao-secao">
+                <h3>Conduta</h3>
+                <div class="impressao-conteudo" id="print-conduta"></div>
+            </div>
+
+            <div class="impressao-secao">
+                <h3>Cirurgia</h3>
+                <div class="impressao-conteudo" id="print-cirurgia"></div>
+            </div>
+
+            <div class="impressao-secao">
+                <h3>Lente de Contato</h3>
+                <div class="impressao-conteudo" id="print-lente"></div>
             </div>
         </div>
     </div>

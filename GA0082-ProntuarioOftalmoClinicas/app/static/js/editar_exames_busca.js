@@ -6,6 +6,8 @@ class EditarExamesBusca {
         this.cirurgiasOriginais = '';
         this.prontuarioOriginal = '';
         this.nrAtendimentoAtual = null;
+        this.dadosPacienteAtual = null;
+        this.dadosEvolucaoAtual = null;
         
         this.init();
     }
@@ -73,6 +75,7 @@ class EditarExamesBusca {
         // Botões de ação
         document.getElementById('btn-salvar').addEventListener('click', () => this.salvarDados());
         document.getElementById('btn-limpar').addEventListener('click', () => this.limparFormulario());
+        document.getElementById('btn-imprimir-prontuario').addEventListener('click', () => this.imprimirProntuario());
 
         // Detectar mudanças nos textareas
         const textareas = ['textarea-exames', 'textarea-cirurgias'];
@@ -350,6 +353,9 @@ class EditarExamesBusca {
     async carregarDadosAtendimento(nrAtendimento) {
         this.nrAtendimentoAtual = nrAtendimento;
         
+        // Buscar dados do paciente e atendimento
+        await this.carregarDadosPaciente(nrAtendimento);
+        
         const textareaExames = document.getElementById('textarea-exames');
         const textareaCirurgias = document.getElementById('textarea-cirurgias');
         const textareaProntuario = document.getElementById('textarea-prontuario');
@@ -391,67 +397,115 @@ class EditarExamesBusca {
             this.prontuarioOriginal = conteudoFormatado;
         }
 
+        // Buscar dados de evolução para impressão
+        await this.carregarDadosEvolucao(nrAtendimento);
+
+        // Mostrar containers
+        document.getElementById('dados-paciente-container').style.display = 'block';
+        document.getElementById('tabs-edicao-container').style.display = 'block';
+        document.getElementById('button-group-container').style.display = 'flex';
         document.getElementById('btn-salvar').disabled = false;
     }
 
-    async salvarDados() {
-        if (!this.nrAtendimentoAtual) {
+    async carregarDadosPaciente(nrAtendimento) {
+        try {
+            const response = await fetch(`/api/dados-paciente-atendimento/${nrAtendimento}`);
+            if (response.ok) {
+                const dados = await response.json();
+                this.dadosPacienteAtual = dados;
+                
+                document.getElementById('paciente-nome').textContent = dados.nm_pessoa_fisica || '-';
+                document.getElementById('paciente-nascimento').textContent = dados.dt_nascimento || '-';
+                document.getElementById('paciente-cpf').textContent = dados.nr_cpf || '-';
+                document.getElementById('paciente-data-atendimento').textContent = dados.dt_atendimento || '-';
+                document.getElementById('paciente-nr-atendimento').textContent = nrAtendimento;
+            }
+        } catch (error) {
+            console.error('Erro ao carregar dados do paciente:', error);
+        }
+    }
+
+    async carregarDadosEvolucao(nrAtendimento) {
+        try {
+            const response = await fetch(`/api/evolucao-completa/${nrAtendimento}`);
+            if (!response.ok) {
+                throw new Error('Erro ao buscar dados de evolução');
+            }
+            
+            const dados = await response.json();
+            this.dadosEvolucaoAtual = dados;
+            
+            console.log('Dados de evolução carregados:', dados);
+            return dados;
+        } catch (error) {
+            console.error('Erro ao carregar dados de evolução:', error);
+            this.exibirMensagem('Erro ao carregar dados de evolução', 'error');
+            return null;
+        }
+    }
+
+    calcularIdade(dataNascimento) {
+        if (!dataNascimento) return '-';
+        
+        const [dia, mes, ano] = dataNascimento.split('/');
+        const nascimento = new Date(ano, mes - 1, dia);
+        const hoje = new Date();
+        
+        let idade = hoje.getFullYear() - nascimento.getFullYear();
+        const mesAtual = hoje.getMonth();
+        const mesNascimento = nascimento.getMonth();
+        
+        if (mesAtual < mesNascimento || (mesAtual === mesNascimento && hoje.getDate() < nascimento.getDate())) {
+            idade--;
+        }
+        
+        return `${idade} anos`;
+    }
+
+    async imprimirProntuario() {
+        if (!this.nrAtendimentoAtual || !this.dadosPacienteAtual) {
             this.exibirMensagem('Nenhum atendimento selecionado', 'error');
             return;
         }
 
-        const textareaExames = document.getElementById('textarea-exames');
-        const textareaCirurgias = document.getElementById('textarea-cirurgias');
-
         try {
-            let successCount = 0;
-            let errorMessages = [];
-
-            // Salvar Exames se foi modificado
-            if (textareaExames.value !== this.examesOriginais) {
-                const responseExames = await fetch(`/api/exames/${this.nrAtendimentoAtual}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ds_exames: textareaExames.value.trim() })
-                });
-
-                if (responseExames.ok) {
-                    this.examesOriginais = textareaExames.value;
-                    successCount++;
-                } else {
-                    const error = await responseExames.json();
-                    errorMessages.push(`Exames: ${error.detail}`);
-                }
+            // Carregar dados de evolução se ainda não foram carregados
+            if (!this.dadosEvolucaoAtual) {
+                await this.carregarDadosEvolucao(this.nrAtendimentoAtual);
             }
 
-            // Salvar Cirurgias se foi modificado
-            if (textareaCirurgias.value !== this.cirurgiasOriginais) {
-                const responseCirurgias = await fetch(`/api/cirurgias/${this.nrAtendimentoAtual}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ds_cirurgias: textareaCirurgias.value.trim() })
-                });
+            // Preencher dados do cabeçalho
+            document.getElementById('print-nr-atendimento').textContent = this.nrAtendimentoAtual || '-';
+            document.getElementById('print-nome').textContent = this.dadosPacienteAtual.nm_pessoa_fisica || '-';
+            document.getElementById('print-data-atendimento').textContent = this.dadosPacienteAtual.dt_atendimento || '-';
+            
+            const dataAtual = new Date();
+            document.getElementById('print-data-documento').textContent = dataAtual.toLocaleDateString('pt-BR');
+            document.getElementById('print-hora-documento').textContent = dataAtual.toLocaleTimeString('pt-BR', { 
+                hour: '2-digit', 
+                minute: '2-digit' 
+            });
+            
+            document.getElementById('print-nascimento').textContent = this.dadosPacienteAtual.dt_nascimento || '-';
+            document.getElementById('print-idade').textContent = this.calcularIdade(this.dadosPacienteAtual.dt_nascimento);
+            document.getElementById('print-sexo').textContent = this.dadosPacienteAtual.ie_sexo === 'M' ? 'Masculino' : 
+                                                               this.dadosPacienteAtual.ie_sexo === 'F' ? 'Feminino' : '-';
 
-                if (responseCirurgias.ok) {
-                    this.cirurgiasOriginais = textareaCirurgias.value;
-                    successCount++;
-                } else {
-                    const error = await responseCirurgias.json();
-                    errorMessages.push(`Cirurgias: ${error.detail}`);
-                }
-            }
+            // Preencher seções - usando os nomes corretos dos campos
+            document.getElementById('print-qp').textContent = this.dadosEvolucaoAtual.queixa_paciente || 'Não informado';
+            document.getElementById('print-refracao').textContent = this.dadosEvolucaoAtual.refracao || 'Não informado';
+            document.getElementById('print-acuidade').textContent = this.dadosEvolucaoAtual.acuidade_visual || 'Não informado';
+            document.getElementById('print-diagnostico').textContent = this.dadosEvolucaoAtual.diagnostico || 'Não informado';
+            document.getElementById('print-exames').textContent = this.dadosEvolucaoAtual.exames || 'Não informado';
+            document.getElementById('print-conduta').textContent = this.dadosEvolucaoAtual.conduta || 'Não informado';
+            document.getElementById('print-cirurgia').textContent = this.dadosEvolucaoAtual.cirurgias || 'Não informado';
+            document.getElementById('print-lente').textContent = this.dadosEvolucaoAtual.lente_contato || 'Não informado';
 
-            if (errorMessages.length > 0) {
-                this.exibirMensagem(`Erros: ${errorMessages.join(', ')}`, 'error');
-            } else if (successCount > 0) {
-                this.exibirMensagem('Dados salvos com sucesso!', 'success');
-            } else {
-                this.exibirMensagem('Nenhuma alteração foi feita', 'info');
-            }
-
+            // Imprimir
+            window.print();
         } catch (error) {
-            console.error('Erro ao salvar dados:', error);
-            this.exibirMensagem('Erro ao salvar dados. Tente novamente.', 'error');
+            console.error('Erro ao imprimir:', error);
+            this.exibirMensagem('Erro ao preparar impressão', 'error');
         }
     }
 
@@ -467,7 +521,12 @@ class EditarExamesBusca {
         this.cirurgiasOriginais = '';
         this.prontuarioOriginal = '';
         this.nrAtendimentoAtual = null;
+        this.dadosPacienteAtual = null;
+        this.dadosEvolucaoAtual = null;
         
+        document.getElementById('dados-paciente-container').style.display = 'none';
+        document.getElementById('tabs-edicao-container').style.display = 'none';
+        document.getElementById('button-group-container').style.display = 'none';
         document.getElementById('btn-salvar').disabled = true;
         this.limparResultados();
     }
