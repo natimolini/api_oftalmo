@@ -1635,26 +1635,75 @@ async def get_consultas_antigas(cd_pessoa_fisica: str, request: Request):
 
 def tratar_html_popup(texto):
     import re
-    titulos = ["QP", "Ref", "AV", "PIO", "Diag", "Exames", "Conduta", "Cirurgia", "Lente"]
-    # Remove <br> após títulos
-    for titulo in titulos:
-        texto = re.sub(
-            rf'(<b>\s*{titulo}\s*:?\s*</b>|<b>\s*{titulo}\s*:?\s*<b>|{titulo}\s*:?)\s*<br\s*/?>',
-            lambda m: m.group(1),
-            texto,
-            flags=re.IGNORECASE
-        )
-    # Remove títulos que estão "vazios" (sem texto relevante entre eles e o próximo título)
-    for titulo in titulos:
-        texto = re.sub(
-            rf'(<b>\s*{titulo}\s*:?\s*</b>|<b>\s*{titulo}\s*:?\s*<b>|{titulo}\s*:?)'
-            r'((\s*<br\s*/?>\s*)*)'
-            r'(?=(<b>|$))',  # Só remove se entre o título e o próximo <b> ou fim não houver texto
-            lambda m: '' if not re.search(r'[^\s<br>]', texto[m.end():texto.find('<b>', m.end()) if '<b>' in texto[m.end():] else None]) else m.group(0),
-            texto,
-            flags=re.IGNORECASE
-        )
-    return texto
+
+    if not texto:
+        return texto
+
+    texto = texto.replace('\r\n', '\n').replace('\r', '\n')
+    texto = texto.replace('<CRLF>', '<br>')
+    texto = re.sub(r'\n+', '<br>', texto)
+    texto = re.sub(r'(<br\s*/?>\s*){2,}', '<br>', texto)
+
+    titulos_map = {
+        'QP': 'QP',
+        'REF': 'Ref',
+        'AV': 'AV',
+        'PIO': 'PIO',
+        'DIAG': 'Diag',
+        'EXAMES': 'Exames',
+        'CONDUTA': 'Conduta',
+        'CIRURGIA': 'Cirurgia',
+        'LENTE': 'Lente',
+    }
+    titulos_chaves = set(titulos_map.keys())
+
+    def normalizar_titulo(segmento):
+        if not segmento:
+            return None
+
+        segmento_limpo = re.sub(r'</?b>', '', segmento, flags=re.IGNORECASE)
+        segmento_limpo = re.sub(r'\s+', ' ', segmento_limpo).strip()
+        segmento_limpo = re.sub(r'[:.\s]+$', '', segmento_limpo).strip()
+        segmento_limpo = segmento_limpo.upper()
+
+        return segmento_limpo if segmento_limpo in titulos_chaves else None
+
+    partes = [p.strip() for p in re.split(r'(?i)<br\s*/?>', texto)]
+    resultado = []
+    i = 0
+
+    while i < len(partes):
+        linha = partes[i]
+        if not linha:
+            i += 1
+            continue
+
+        titulo_normalizado = normalizar_titulo(linha)
+        if titulo_normalizado:
+            conteudos = []
+            j = i + 1
+            while j < len(partes):
+                proxima = partes[j]
+                if not proxima:
+                    j += 1
+                    continue
+                if normalizar_titulo(proxima):
+                    break
+                conteudos.append(proxima)
+                j += 1
+
+            if conteudos:
+                titulo_formatado = f"<b>{titulos_map[titulo_normalizado]}:</b> {conteudos[0]}"
+                resultado.append(titulo_formatado)
+                for extra in conteudos[1:]:
+                    resultado.append(extra)
+            i = j
+            continue
+
+        resultado.append(linha)
+        i += 1
+
+    return '<br>'.join(resultado)
 
 @app.get("/api/paciente-alergia-por-data/{cd_pessoa_fisica}")
 async def get_paciente_alergia_por_data(cd_pessoa_fisica: str, request: Request, data_registro: str = Query(...)):
@@ -1694,6 +1743,8 @@ async def get_paciente_alergia_por_data(cd_pessoa_fisica: str, request: Request,
 
     except Exception as e:
         print(f"Erro ao buscar dados de alergia por data: {str(e)}")
+       
+
         return JSONResponse(
             content={"error": f"Erro ao buscar dados: {str(e)}"},
             status_code=500
@@ -1824,7 +1875,7 @@ async def historico_paciente(cd_pessoa_fisica: str):
                     "data_consulta": antiga.get("data_consulta", ""),
                     "tipo": "anterior",
                     "medico": "",
-                    "conteudo": antiga.get("ds_observacao", "Sem informações")
+                    "conteudo": tratar_html_popup(antiga.get("ds_observacao", "Sem informações"))
                 })
         except Exception as e:
             logger.error(f"Erro ao buscar consultas antigas: {str(e)}")
@@ -1901,7 +1952,7 @@ def formatar_conteudo_consulta(consulta):
         partes.append(f"Lentes de Contato: {consulta['lentes_contato']}")
     texto = "\n\n".join(partes)
     texto = tratar_html_popup(texto)
-    return "\n\n".join(partes)
+    return texto
 
 @app.post("/api/agenda/executar/{nr_atendimento}")
 async def executar_agenda(request: Request, nr_atendimento: int):
@@ -2490,10 +2541,10 @@ async def get_evolucao_completa(nr_atendimento: int, request: Request):
                     if vl_od_pl_ard_esf:
                         od_parts.append(f"OD: {locale.format_string('%+0.2f', float(vl_od_pl_ard_esf))}")
                     if vl_od_pl_ard_cil:
-                        od_parts.append(f"/ {locale.format_string('%+0.2f', float(vl_od_pl_ard_cil))}")
+                        od_parts.append(f" / {locale.format_string('%+0.2f', float(vl_od_pl_ard_cil))}")
                     if vl_od_pl_ard_eixo:
-                        od_parts.append(f"x {vl_od_pl_ard_eixo}°")
-                    partes_refracao.append(" ".join(od_parts))
+                        od_parts.append(f" x {vl_od_pl_ard_eixo}°")
+                    partes_refracao.append("".join(od_parts))
                 
                 # OE (Olho Esquerdo)
                 if vl_oe_pl_ard_esf or vl_oe_pl_ard_cil or vl_oe_pl_ard_eixo:
@@ -2501,14 +2552,14 @@ async def get_evolucao_completa(nr_atendimento: int, request: Request):
                     if vl_oe_pl_ard_esf:
                         oe_parts.append(f"OE: {locale.format_string('%+0.2f', float(vl_oe_pl_ard_esf))}")
                     if vl_oe_pl_ard_cil:
-                        oe_parts.append(f"/ {locale.format_string('%+0.2f', float(vl_oe_pl_ard_cil))}")
+                        oe_parts.append(f" / {locale.format_string('%+0.2f', float(vl_oe_pl_ard_cil))}")
                     if vl_oe_pl_ard_eixo:
-                        oe_parts.append(f"x {vl_oe_pl_ard_eixo}°")
-                    partes_refracao.append(" ".join(oe_parts))
+                        oe_parts.append(f" x {vl_oe_pl_ard_eixo}°")
+                    partes_refracao.append("".join(oe_parts))
                 
                 # Adição
                 if vl_adicao:
-                    partes_refracao.append(f"A={locale.format_string('%+0.2f', float(vl_adicao))}")
+                    partes_refracao.append(f" A={locale.format_string('%+0.2f', float(vl_adicao))}")
                 
                 refracao_formatada = " ".join(partes_refracao)
                 
@@ -2530,10 +2581,10 @@ async def get_evolucao_completa(nr_atendimento: int, request: Request):
                 if evolucao_data.get('vl_od_pl_are_esf'):
                     od_parts.append(f"OD: {locale.format_string('%+0.2f', float(evolucao_data['vl_od_pl_are_esf']))}")
                 if evolucao_data.get('vl_od_pl_are_cil'):
-                    od_parts.append(f"/ {locale.format_string('%+0.2f', float(evolucao_data['vl_od_pl_are_cil']))}")
+                    od_parts.append(f" / {locale.format_string('%+0.2f', float(evolucao_data['vl_od_pl_are_cil']))}")
                 if evolucao_data.get('vl_od_pl_are_eixo'):
-                    od_parts.append(f"x {evolucao_data['vl_od_pl_are_eixo']}°")
-                partes_estatica.append(" ".join(od_parts))
+                    od_parts.append(f" x {evolucao_data['vl_od_pl_are_eixo']}°")
+                partes_estatica.append("".join(od_parts))
             
             # OE Estática
             if evolucao_data.get('vl_oe_pl_are_esf') or evolucao_data.get('vl_oe_pl_are_cil') or \
@@ -2542,10 +2593,10 @@ async def get_evolucao_completa(nr_atendimento: int, request: Request):
                 if evolucao_data.get('vl_oe_pl_are_esf'):
                     oe_parts.append(f"OE: {locale.format_string('%+0.2f', float(evolucao_data['vl_oe_pl_are_esf']))}")
                 if evolucao_data.get('vl_oe_pl_are_cil'):
-                    oe_parts.append(f"/ {locale.format_string('%+0.2f', float(evolucao_data['vl_oe_pl_are_cil']))}")
+                    oe_parts.append(f" / {locale.format_string('%+0.2f', float(evolucao_data['vl_oe_pl_are_cil']))}")
                 if evolucao_data.get('vl_oe_pl_are_eixo'):
-                    oe_parts.append(f"x {evolucao_data['vl_oe_pl_are_eixo']}°")
-                partes_estatica.append(" ".join(oe_parts))
+                    oe_parts.append(f" x {evolucao_data['vl_oe_pl_are_eixo']}°")
+                partes_estatica.append("".join(oe_parts))
             
             refracao_estatica = " ".join(partes_estatica)
             
