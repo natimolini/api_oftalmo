@@ -665,23 +665,25 @@ button:disabled {
 }
 
 /* Estilos de impressão */
-/* Estilos de impressão */
 @media print {
-    body * {
-        visibility: hidden;
-    }
-    
-    #impressao-template,
-    #impressao-template * {
-        visibility: visible;
-    }
-    
-    #impressao-template {
-        position: absolute;
-        left: 0;
-        top: 0;
+    /* Reseta o corpo e o html */
+    body, html {
+        margin: 0 !important;
+        padding: 0 !important;
         width: 100%;
+    }
+
+    /* Esconde TODOS os elementos da tela (filhos diretos do body) */
+    body > * {
+        display: none !important;
+    }
+    
+    /* MOSTRA APENAS o template de impressão e seus filhos */
+    /* Isso sobrescreve o 'display: none !important' acima e o style="display: none" do HTML */
+    #impressao-template {
         display: block !important;
+        padding-top: 0; 
+        margin-top: 0;
     }
 }
 
@@ -759,20 +761,6 @@ button:disabled {
     content: "Não informado";
     color: #999;
     font-style: italic;
-}
-
-@media print {
-    .impressao-container {
-        padding: 10mm;
-    }
-    
-    .impressao-secao {
-        page-break-inside: avoid;
-    }
-    
-    .impressao-header {
-        page-break-after: avoid;
-    }
 }
 
 /* Responsividade */
