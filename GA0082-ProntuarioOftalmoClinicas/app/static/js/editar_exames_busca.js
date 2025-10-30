@@ -678,6 +678,67 @@ class EditarExamesBusca {
     }
 }
 
+// Função para formatar data por extenso
+function dataPorExtenso(dataISO) {
+    const meses = [
+        "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+        "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"
+    ];
+    const [ano, mes, dia] = dataISO.split("-");
+    return `${parseInt(dia)} de ${meses[parseInt(mes) - 1]} de ${ano}`;
+}
+
+// Preencher campo de data com hoje
+document.addEventListener('DOMContentLoaded', () => {
+    const inputData = document.getElementById('data-impressao-agenda');
+    if (inputData) {
+        const hoje = new Date();
+        inputData.value = hoje.toISOString().slice(0, 10);
+    }
+});
+
+// Evento do botão de imprimir agenda
+document.getElementById('btn-imprimir-agenda').addEventListener('click', async () => {
+    const data = document.getElementById('data-impressao-agenda').value;
+    if (!data) return alert("Selecione uma data!");
+
+    // Buscar agenda do backend
+    const resp = await fetch(`/get_agenda_data?data=${data}`);
+    if (!resp.ok) return alert("Erro ao buscar agenda!");
+
+    const agenda = await resp.json();
+    const tbody = document.getElementById('impressao-agenda-tbody');
+    tbody.innerHTML = "";
+
+    // agenda.data: array de arrays, colunas: [0]=hora, [5]=nome, [7]=convenio, [1]=tipo
+    agenda.data.forEach(linha => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${linha[0] || ""}</td>
+            <td>${linha[5] || ""}</td>
+            <td>${linha[7] || ""}</td>
+            <td>${linha[1] || ""}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    // Preencher header
+    document.getElementById('agenda-data-extenso').textContent = dataPorExtenso(data);
+
+    // Mostrar template de impressão
+    document.getElementById('impressao-agenda-template').style.display = "block";
+    document.body.classList.add('imprimindo-agenda');
+
+    // Imprimir
+    window.print();
+
+    // Esconder template após impressão
+    setTimeout(() => {
+        document.getElementById('impressao-agenda-template').style.display = "none";
+        document.body.classList.remove('imprimindo-agenda');
+    }, 1000);
+});
+
 // Inicializar quando o DOM carregar
 document.addEventListener('DOMContentLoaded', () => {
     new EditarExamesBusca();

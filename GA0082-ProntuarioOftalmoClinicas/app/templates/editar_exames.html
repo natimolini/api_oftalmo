@@ -276,6 +276,41 @@
         </div>
     </div>
 
+    <!-- Card de Impressão da Agenda -->
+    <div class="card-imprimir-agenda">
+        <h2>Imprimir Agenda</h2>
+        <div class="imprimir-agenda-form">
+            <label for="data-impressao-agenda">Data:</label>
+            <input type="date" id="data-impressao-agenda">
+            <button id="btn-imprimir-agenda">Imprimir Agenda</button>
+        </div>
+    </div>
+
+    <!-- Template de Impressão da Agenda -->
+    <div id="impressao-agenda-template" style="display: none;">
+        <div class="impressao-agenda-container">
+            <div class="impressao-agenda-header">
+                <h2 id="agenda-titulo">Agenda de Pacientes</h2>
+                <div id="agenda-header-info">
+                    <span id="agenda-data-extenso"></span> - <span id="agenda-medico">DR. Irineu Antunes Neto</span>
+                </div>
+            </div>
+            <table class="impressao-agenda-tabela">
+                <thead>
+                    <tr>
+                        <th>Hora</th>
+                        <th>Paciente</th>
+                        <th>Convênio</th>
+                        <th>Tipo</th>
+                    </tr>
+                </thead>
+                <tbody id="impressao-agenda-tbody">
+                    <!-- Linhas preenchidas via JS -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     <script type="module" src="../static/js/editar_exames_busca.js"></script>
 </body>
 </html>

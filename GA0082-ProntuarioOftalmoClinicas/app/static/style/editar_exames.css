@@ -926,3 +926,100 @@ button:disabled {
         word-wrap: break-word;
     }
 }
+
+/* Card de impressão da agenda */
+.card-imprimir-agenda {
+    margin: 40px auto 0 auto;
+    max-width: 500px;
+    background: #f9f9f9;
+    border: 1px solid #2c8ef0;
+    border-radius: 10px;
+    padding: 24px 32px;
+    box-shadow: 0 2px 8px rgba(44,142,240,0.08);
+    text-align: center;
+}
+.card-imprimir-agenda h2 {
+    color: #1a4d7a;
+    margin-bottom: 18px;
+}
+.imprimir-agenda-form {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    align-items: center;
+}
+.imprimir-agenda-form input[type="date"] {
+    padding: 8px;
+    border-radius: 6px;
+    border: 1px solid #2c8ef0;
+    font-size: 1em;
+}
+.imprimir-agenda-form button {
+    background: #2c8ef0;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 18px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.imprimir-agenda-form button:hover {
+    background: #1a4d7a;
+}
+
+/* Impressão da agenda */
+#impressao-agenda-template {
+    background: white;
+}
+.impressao-agenda-container {
+    font-family: Arial, sans-serif;
+    max-width: 210mm;
+    margin: 0 auto;
+    padding: 18mm 10mm;
+    color: #000;
+    font-size: 7px;
+}
+.impressao-agenda-header {
+    border-bottom: 2px solid #1a4d7a;
+    margin-bottom: 18px;
+    padding-bottom: 8px;
+    text-align: center;
+}
+.impressao-agenda-header h2 {
+    margin: 0 0 6px 0;
+    font-size: 1.5em;
+    color: #1a4d7a;
+}
+#agenda-header-info {
+    font-size: 1.1em;
+    color: #333;
+}
+.impressao-agenda-tabela {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 18px;
+    font-size: 1em;
+}
+.impressao-agenda-tabela th, .impressao-agenda-tabela td {
+    font-size: 7px;
+    border: 1px solid #bbb;
+    padding: 2px 4px;
+    text-align: left;
+}
+.impressao-agenda-tabela th {
+    background: #e7f1fa;
+    color: #1a4d7a;
+}
+.impressao-agenda-tabela tr:nth-child(even) {
+    background: #f0f4fa; /* tom mais escuro */
+}
+.impressao-agenda-tabela tr:nth-child(odd) {
+    background: #ffffff; /* tom mais claro */
+}
+
+/* Impressão: só mostra o template da agenda */
+@media print {
+    body > * { display: none !important; }
+    #impressao-agenda-template { display: block !important; }
+}
