@@ -978,7 +978,7 @@ button:disabled {
     margin: 0 auto;
     padding: 18mm 10mm;
     color: #000;
-    font-size: 7px;
+    font-size: 10px;
 }
 .impressao-agenda-header {
     border-bottom: 2px solid #1a4d7a;
@@ -1002,7 +1002,7 @@ button:disabled {
     font-size: 1em;
 }
 .impressao-agenda-tabela th, .impressao-agenda-tabela td {
-    font-size: 7px;
+    font-size: 10px;
     border: 1px solid #bbb;
     padding: 2px 4px;
     text-align: left;
@@ -1011,15 +1011,23 @@ button:disabled {
     background: #e7f1fa;
     color: #1a4d7a;
 }
-.impressao-agenda-tabela tr:nth-child(even) {
-    background: #f0f4fa; /* tom mais escuro */
+.impressao-agenda-tabela tbody tr:nth-child(even) {
+    background: #f0f4fa !important; /* cinza/azul bem claro */
 }
-.impressao-agenda-tabela tr:nth-child(odd) {
-    background: #ffffff; /* tom mais claro */
+.impressao-agenda-tabela tbody tr:nth-child(odd) {
+    background: #ffffff !important;
 }
 
 /* Impressão: só mostra o template da agenda */
 @media print {
     body > * { display: none !important; }
     #impressao-agenda-template { display: block !important; }
+}
+
+.impressao-agenda-container,
+.impressao-agenda-tabela,
+.impressao-agenda-tabela th,
+.impressao-agenda-tabela td {
+    font-size: 9px !important;
+    color: #000 !important;
 }
