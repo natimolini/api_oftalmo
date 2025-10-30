@@ -249,10 +249,23 @@ class EditarExamesBusca {
 
         // Bind eventos dos botões
         lista.querySelectorAll('.btn-prontuario').forEach(btn => {
-            btn.addEventListener('click', (e) => {
+            btn.addEventListener('click', async (e) => {
                 const nrAtendimento = e.target.dataset.atendimento;
                 const cdPessoa = e.target.dataset.pessoa;
-                this.abrirProntuario(nrAtendimento, cdPessoa);
+                
+                // Buscar data do atendimento antes de abrir
+                let dataAtendimento = '';
+                try {
+                    const response = await fetch(`/api/dados-paciente-atendimento/${nrAtendimento}`);
+                    if (response.ok) {
+                        const dados = await response.json();
+                        dataAtendimento = dados.dt_atendimento;
+                    }
+                } catch (error) {
+                    console.error('Erro ao buscar data:', error);
+                }
+                
+                this.abrirProntuario(nrAtendimento, cdPessoa, dataAtendimento);
             });
         });
 
@@ -318,7 +331,8 @@ class EditarExamesBusca {
                         </button>
                         <button class="btn-abrir-prontuario" 
                                 data-atendimento="${atendimento.nr_atendimento}"
-                                data-pessoa="${cdPessoa}">
+                                data-pessoa="${cdPessoa}"
+                                data-data="${atendimento.data}">
                             Prontuário
                         </button>
                     </div>
@@ -341,7 +355,8 @@ class EditarExamesBusca {
                 btn.addEventListener('click', (e) => {
                     const nrAtendimento = e.target.dataset.atendimento;
                     const cdPessoa = e.target.dataset.pessoa;
-                    this.abrirProntuario(nrAtendimento, cdPessoa);
+                    const dataAtendimento = e.target.dataset.data; // Capturar a data
+                    this.abrirProntuario(nrAtendimento, cdPessoa, dataAtendimento);
                 });
             });
             
@@ -652,8 +667,29 @@ class EditarExamesBusca {
         document.getElementById('popup-atendimentos-editar').style.display = 'none';
     }
 
-    abrirProntuario(nrAtendimento, cdPessoa) {
-        window.open(`/prontuario/${nrAtendimento}?cd_pessoa_fisica=${cdPessoa}`, '_blank');
+    async abrirProntuario(nrAtendimento, cdPessoaFisica, dataAtendimento) {
+        try {
+            console.log('Abrindo prontuário com:', { nrAtendimento, cdPessoaFisica, dataAtendimento });
+            
+            // Converter data se necessário
+            let dataFormatada = '';
+            if (dataAtendimento) {
+                const partes = dataAtendimento.split('/');
+                if (partes.length === 3) {
+                    dataFormatada = `${partes[2]}-${partes[1]}-${partes[0]}`;
+                }
+            }
+            
+            console.log('Data formatada:', dataFormatada);
+            
+            const url = `/prontuario/${nrAtendimento}?cd_pessoa_fisica=${cdPessoaFisica}${dataFormatada ? `&data_agenda=${dataFormatada}` : ''}`;
+            console.log('Navegando para:', url);
+            
+            window.location.href = url;
+        } catch (error) {
+            console.error('Erro ao abrir prontuário:', error);
+            this.exibirMensagem('Erro ao abrir prontuário', 'error');
+        }
     }
 
     abrirProntuarioEspecial(cdPessoa, nmPessoa) {

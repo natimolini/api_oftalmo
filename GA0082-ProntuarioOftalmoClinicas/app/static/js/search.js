@@ -105,20 +105,33 @@ async function selectPatient(patient) {
             const contentType = resposta.headers.get('content-type');
 
             if (contentType && contentType.includes('application/json')) {
-
                 const resultado = await resposta.json();
                 exibirMensagem(resultado.message, 'error');
-                
             } else {
-
-                const newWindow = window.location.href = `/prontuario/${patient.NR_ATENDIMENTO}?cd_pessoa_fisica=${patient.CD_PESSOA_FISICA}`;
-                popularDadosProntuario(newWindow, nrAtendimento);
+                // Buscar data do atendimento
+                let dataAgenda = '';
+                try {
+                    const dataResponse = await fetch(`/api/dados-paciente-atendimento/${patient.NR_ATENDIMENTO}`);
+                    if (dataResponse.ok) {
+                        const dados = await dataResponse.json();
+                        // Converter de DD/MM/YYYY para YYYY-MM-DD
+                        if (dados.dt_atendimento) {
+                            const partes = dados.dt_atendimento.split('/');
+                            if (partes.length === 3) {
+                                dataAgenda = `${partes[2]}-${partes[1]}-${partes[0]}`;
+                            }
+                        }
+                    }
+                } catch (error) {
+                    console.error('Erro ao buscar data:', error);
+                }
                 
+                const url = `/prontuario/${patient.NR_ATENDIMENTO}?cd_pessoa_fisica=${patient.CD_PESSOA_FISICA}${dataAgenda ? `&data_agenda=${dataAgenda}` : ''}`;
+                window.location.href = url;
             }
         } catch (error) {
             console.error("Erro ao buscar prontuário:", error);
         }
-        
     } else {
         searchInput.value = patient.NM_PESSOA_FISICA;
         searchResults.innerHTML = '<div class="search-warning">Paciente sem atendimento ativo</div>';

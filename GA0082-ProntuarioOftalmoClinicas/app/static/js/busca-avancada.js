@@ -262,11 +262,25 @@ class BuscaAvancada {
             lista.appendChild(item);
         });
 
+        // Bind eventos dos botões - BUSCAR DATA ANTES DE ABRIR
         lista.querySelectorAll('.btn-prontuario').forEach(btn => {
-            btn.addEventListener('click', (e) => {
+            btn.addEventListener('click', async (e) => {
                 const nrAtendimento = e.target.dataset.atendimento;
                 const cdPessoa = e.target.dataset.pessoa;
-                this.abrirProntuario(nrAtendimento, cdPessoa);
+                
+                // Buscar data do atendimento antes de abrir
+                let dataAtendimento = '';
+                try {
+                    const response = await fetch(`/api/dados-paciente-atendimento/${nrAtendimento}`);
+                    if (response.ok) {
+                        const dados = await response.json();
+                        dataAtendimento = dados.dt_atendimento;
+                    }
+                } catch (error) {
+                    console.error('Erro ao buscar data:', error);
+                }
+                
+                this.abrirProntuario(nrAtendimento, cdPessoa, dataAtendimento);
             });
         });
 
@@ -293,7 +307,6 @@ class BuscaAvancada {
             return;
         }
 
-        // Usar getElementById para garantir que pegamos o elemento correto
         const lista = document.getElementById('popup-atendimentos-lista');
         const titulo = document.getElementById('popup-atendimentos-titulo');
         
@@ -302,10 +315,7 @@ class BuscaAvancada {
             return;
         }
         
-        // Atualizar título
         titulo.textContent = `Atendimentos - ${nmPessoa}`;
-        
-        // Mostrar popup
         this.popupAtendimentos.style.display = 'flex';
         lista.innerHTML = '<div class="atendimentos-loading">Carregando atendimentos...</div>';
         
@@ -330,7 +340,6 @@ class BuscaAvancada {
             atendimentos.forEach(atendimento => {
                 const item = document.createElement('div');
                 item.className = 'atendimento-item';
-                
                 const statusClass = atendimento.status === 'Atendido' ? 'status-atendido' : 'status-aguardando';
                 
                 item.innerHTML = `
@@ -343,8 +352,16 @@ class BuscaAvancada {
                     </div>
                 `;
                 
+                // Armazenar a data do atendimento no elemento
+                item.dataset.nrAtendimento = atendimento.nr_atendimento;
+                item.dataset.dataAtendimento = atendimento.data;
+                
                 item.addEventListener('click', () => {
-                    this.abrirProntuario(atendimento.nr_atendimento, cdPessoa);
+                    this.abrirProntuario(
+                        atendimento.nr_atendimento, 
+                        cdPessoa, 
+                        atendimento.data // Passar a data aqui
+                    );
                     this.fecharPopupAtendimentos();
                 });
                 
@@ -363,8 +380,22 @@ class BuscaAvancada {
         }
     }
 
-    abrirProntuario(nrAtendimento, cdPessoa) {
-        window.open(`/prontuario/${nrAtendimento}?cd_pessoa_fisica=${cdPessoa}`, '_blank');
+    abrirProntuario(nrAtendimento, cdPessoa, dataAtendimento) {
+        console.log('Abrindo prontuário:', { nrAtendimento, cdPessoa, dataAtendimento });
+        
+        // Converter data se necessário
+        let dataFormatada = '';
+        if (dataAtendimento) {
+            const partes = dataAtendimento.split('/');
+            if (partes.length === 3) {
+                dataFormatada = `${partes[2]}-${partes[1]}-${partes[0]}`;
+            }
+        }
+        
+        const url = `/prontuario/${nrAtendimento}?cd_pessoa_fisica=${cdPessoa}${dataFormatada ? `&data_agenda=${dataFormatada}` : ''}`;
+        console.log('URL:', url);
+        
+        window.open(url, '_blank');
         this.fechar();
     }
 
@@ -437,3 +468,4 @@ window.abrirBuscaAvancada = () => {
         buscaAvancada.abrir();
     }
 };
+
