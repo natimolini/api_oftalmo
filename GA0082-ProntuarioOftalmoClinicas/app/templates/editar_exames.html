@@ -5,19 +5,56 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Editar Prontuário por Atendimento</title>
     <link rel="stylesheet" href="../static/style/editar_exames.css">
+    <link rel="stylesheet" href="../static/style/busca-avancada.css">
 </head>
 <body>
     <div class="container">
         <h1>Editar Prontuário por Atendimento</h1>
         
         <div class="form-container">
-            <div class="input-group">
-                <label for="nr_atendimento">Número do Atendimento:</label>
-                <input type="text" id="nr_atendimento" placeholder="Digite o número do atendimento">
-                <button id="btn-buscar" class="btn-primary">Procurar</button>
+            <!-- Sistema de Abas de Busca -->
+            <div class="busca-tabs-container">
+                <div class="busca-tabs">
+                    <button class="busca-tab active" data-tab="nome">Buscar por Nome</button>
+                    <button class="busca-tab" data-tab="nascimento">Buscar por Data de Nascimento</button>
+                    <button class="busca-tab" data-tab="atendimento">Buscar por Atendimento</button>
+                </div>
+
+                <!-- Formulário de Busca por Nome -->
+                <div class="busca-form active" data-form="nome">
+                    <div class="busca-input-group">
+                        <label>Nome do Paciente:</label>
+                        <input type="text" id="busca-nome-input" placeholder="Digite o nome (mínimo 3 caracteres)">
+                    </div>
+                    <button class="busca-btn" id="busca-nome-btn">Buscar</button>
+                </div>
+
+                <!-- Formulário de Busca por Nascimento -->
+                <div class="busca-form" data-form="nascimento">
+                    <div class="busca-input-group">
+                        <label>Data de Nascimento:</label>
+                        <input type="text" id="busca-nascimento-input" placeholder="DD/MM/AAAA" maxlength="10">
+                    </div>
+                    <button class="busca-btn" id="busca-nascimento-btn">Buscar</button>
+                </div>
+
+                <!-- Formulário de Busca por Atendimento -->
+                <div class="busca-form" data-form="atendimento">
+                    <div class="busca-input-group">
+                        <label>Número do Atendimento:</label>
+                        <input type="text" id="busca-atendimento-input" placeholder="Digite o número do atendimento">
+                    </div>
+                    <button class="busca-btn" id="busca-atendimento-btn">Buscar</button>
+                </div>
+
+                <!-- Resultados da Busca -->
+                <div class="busca-resultados" id="busca-resultados-container" style="display: none;">
+                    <h3>Resultados da Busca</h3>
+                    <div class="busca-lista" id="busca-lista"></div>
+                </div>
             </div>
 
-            <!-- Sistema de Abas -->
+            <!-- Sistema de Abas de Edição -->
             <div class="tabs-container">
                 <div class="tabs-header">
                     <button class="tab-button active" data-tab="exames">Exames</button>
@@ -67,6 +104,19 @@
         <div id="flash-message" class="flash-message"></div>
     </div>
 
-    <script type="module" src="../static/js/editar_exames.js"></script>
+    <!-- Popup de Atendimentos -->
+    <div id="popup-atendimentos-editar" class="popup-atendimentos-overlay" style="display: none;">
+        <div class="popup-atendimentos-content">
+            <div class="popup-atendimentos-header">
+                <h2 id="popup-atendimentos-titulo">Atendimentos do Paciente</h2>
+                <button class="popup-atendimentos-close" type="button">&times;</button>
+            </div>
+            <div class="popup-atendimentos-body">
+                <div id="popup-atendimentos-lista"></div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="../static/js/editar_exames_busca.js"></script>
 </body>
 </html>
