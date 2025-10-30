@@ -502,7 +502,8 @@ class EditarExamesBusca {
             document.getElementById('print-cirurgia').textContent = this.dadosEvolucaoAtual.cirurgias || 'Não informado';
             document.getElementById('print-lente').textContent = this.dadosEvolucaoAtual.lente_contato || 'Não informado';
 
-            // ADICIONAR classe ao body para identificar o tipo de impressão
+            // IMPORTANTE: Remover outras classes antes de adicionar a nova
+            document.body.classList.remove('imprimindo-resumo', 'imprimindo-agenda');
             document.body.classList.add('imprimindo-prontuario');
             
             // Imprimir
@@ -597,7 +598,8 @@ class EditarExamesBusca {
 
             console.log('Conteúdo de resumo montado, preparando para impressão');
 
-            // ADICIONAR classe ao body para identificar o tipo de impressão
+            // IMPORTANTE: Remover outras classes antes de adicionar a nova
+            document.body.classList.remove('imprimindo-prontuario', 'imprimindo-agenda');
             document.body.classList.add('imprimindo-resumo');
             
             // Imprimir
@@ -727,6 +729,9 @@ document.getElementById('btn-imprimir-agenda').addEventListener('click', async (
     // Preencher header
     document.getElementById('agenda-data-extenso').textContent = dataPorExtenso(data);
 
+    // IMPORTANTE: Remover outras classes antes de adicionar a nova
+    document.body.classList.remove('imprimindo-prontuario', 'imprimindo-resumo');
+    
     // Mostrar template de impressão
     document.getElementById('impressao-agenda-template').style.display = "block";
     document.body.classList.add('imprimindo-agenda');
@@ -734,7 +739,7 @@ document.getElementById('btn-imprimir-agenda').addEventListener('click', async (
     // Imprimir
     window.print();
 
-    // Esconder template após impressão
+    // Esconder template após impressão e remover classe
     setTimeout(() => {
         document.getElementById('impressao-agenda-template').style.display = "none";
         document.body.classList.remove('imprimindo-agenda');

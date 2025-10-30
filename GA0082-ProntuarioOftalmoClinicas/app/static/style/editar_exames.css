@@ -671,9 +671,25 @@ button:disabled {
         margin-top: 0;
     }
 
-    /* Garantir que o outro template permaneça escondido */
+    body.imprimindo-agenda #impressao-agenda-template {
+        display: block !important;
+        padding-top: 0;
+        margin-top: 0;
+    }
+
+    /* Garantir que os outros templates permaneçam escondidos durante cada impressão específica */
     body.imprimindo-prontuario #impressao-resumo-template,
-    body.imprimindo-resumo #impressao-template {
+    body.imprimindo-prontuario #impressao-agenda-template {
+        display: none !important;
+    }
+
+    body.imprimindo-resumo #impressao-template,
+    body.imprimindo-resumo #impressao-agenda-template {
+        display: none !important;
+    }
+
+    body.imprimindo-agenda #impressao-template,
+    body.imprimindo-agenda #impressao-resumo-template {
         display: none !important;
     }
 
@@ -786,6 +802,18 @@ button:disabled {
         margin: 5px 0;
         white-space: pre-wrap;
         word-wrap: break-word;
+    }
+}
+
+/* Impressão da agenda - mover estas regras para depois das regras principais */
+@media print {
+    /* Regra específica apenas para impressão da agenda quando a classe está ativa */
+    body.imprimindo-agenda > *:not(#impressao-agenda-template) { 
+        display: none !important; 
+    }
+    
+    body.imprimindo-agenda #impressao-agenda-template { 
+        display: block !important; 
     }
 }
 
