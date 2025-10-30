@@ -32,13 +32,16 @@ async function carregarDadosSecundarios(nrAtendimento, cdPessoaFisica) {
         const dados = await response.json();
         console.log('Dados secundários recebidos:', dados);
         
+        // Armazenar dados para atualização posterior
+        dadosParaRefracaoInicial = dados;
+        
         // Atualizar campos com os dados recebidos
         preencherDadosFormulario(dados);
         
         // Atualizar histórico de consultas
         atualizarHistoricoConsultas(dados.consultas_anteriores);
         
-        // ADICIONAR ESTA LINHA - Carregar consultas antigas
+        // Carregar consultas antigas
         await carregarConsultasAntigas(cdPessoaFisica);
         
         // Ocultar indicador de carregamento
@@ -48,6 +51,10 @@ async function carregarDadosSecundarios(nrAtendimento, cdPessoaFisica) {
         }
         
         console.log('Carregamento assíncrono concluído');
+        
+        // Marcar que a página terminou de carregar
+        window.paginaCarregada = true;
+        
     } catch (error) {
         console.error('Erro ao carregar dados secundários:', error);
         // Ocultar indicador de carregamento mesmo em caso de erro
@@ -55,10 +62,11 @@ async function carregarDadosSecundarios(nrAtendimento, cdPessoaFisica) {
         if (loadingOverlay) {
             loadingOverlay.style.display = 'none';
         }
+        
+        // Marcar que a página terminou de carregar mesmo com erro
+        window.paginaCarregada = true;
     }
 }
-
-// ADICIONAR ESTAS NOVAS FUNÇÕES ao final do arquivo:
 
 async function carregarConsultasAntigas(cdPessoaFisica) {
     try {
@@ -147,6 +155,138 @@ async function abrirPopupConsultaAntiga(element) {
     }
 }
 
+/**
+ * Atualiza o campo de refração com os dados de óculos após carregamento
+ */
+function atualizarCampoRefracaoInicial(dados) {
+    try {
+        const refracaoTextarea = document.getElementById('textarea-refracao');
+        if (!refracaoTextarea) {
+            console.log('Campo de refração não encontrado');
+            return;
+        }
+
+        // Verificar se já tem conteúdo
+        if (refracaoTextarea.value && refracaoTextarea.value.trim().length > 0) {
+            console.log('Campo de refração já possui conteúdo, não será sobrescrito');
+            return;
+        }
+
+        const refracao = dados.refracao || {};
+        const oculosData = [];
+
+        // Verificar qual tipo de refração tem dados
+        const temDinamica = refracao.vl_od_pl_ard_esf || refracao.vl_od_pl_ard_cil || 
+                           refracao.vl_oe_pl_ard_esf || refracao.vl_oe_pl_ard_cil;
+        
+        const temEstatica = refracao.vl_od_pl_are_esf || refracao.vl_od_pl_are_cil || 
+                           refracao.vl_oe_pl_are_esf || refracao.vl_oe_pl_are_cil;
+
+        if (temDinamica) {
+            // Formatar refração dinâmica
+            oculosData.push("Óculos:");
+
+            const replaceDot = (value) => String(value).replace('.', ',');
+            const positiveSymbol = (val) => {
+                if (!val) return val;
+                const numVal = parseFloat(val);
+                return numVal > 0 ? `+${val}` : val;
+            };
+
+            // OD
+            if (refracao.vl_od_pl_ard_esf || refracao.vl_od_pl_ard_cil || refracao.vl_od_pl_ard_eixo) {
+                let od = " OD:";
+                if (refracao.vl_od_pl_ard_esf) {
+                    od += ` ${replaceDot(positiveSymbol(refracao.vl_od_pl_ard_esf))}`;
+                }
+                if (refracao.vl_od_pl_ard_cil) {
+                    od += ` / ${replaceDot(positiveSymbol(refracao.vl_od_pl_ard_cil))}`;
+                }
+                if (refracao.vl_od_pl_ard_eixo) {
+                    od += ` x ${refracao.vl_od_pl_ard_eixo}°`;
+                }
+                oculosData.push(od);
+            }
+
+            // OE
+            if (refracao.vl_oe_pl_ard_esf || refracao.vl_oe_pl_ard_cil || refracao.vl_oe_pl_ard_eixo) {
+                let oe = " OE:";
+                if (refracao.vl_oe_pl_ard_esf) {
+                    oe += ` ${replaceDot(positiveSymbol(refracao.vl_oe_pl_ard_esf))}`;
+                }
+                if (refracao.vl_oe_pl_ard_cil) {
+                    oe += ` / ${replaceDot(positiveSymbol(refracao.vl_oe_pl_ard_cil))}`;
+                }
+                if (refracao.vl_oe_pl_ard_eixo) {
+                    oe += ` x ${refracao.vl_oe_pl_ard_eixo}°`;
+                }
+                oculosData.push(oe);
+            }
+
+            // Adição
+            if (refracao.vl_adicao) {
+                oculosData.push(` A=${replaceDot(positiveSymbol(refracao.vl_adicao))}`);
+            }
+        } else if (temEstatica) {
+            // Formatar refração estática
+            oculosData.push("Óculos:");
+
+            const replaceDot = (value) => String(value).replace('.', ',');
+            const positiveSymbol = (val) => {
+                if (!val) return val;
+                const numVal = parseFloat(val);
+                return numVal > 0 ? `+${val}` : val;
+            };
+
+            // OD
+            if (refracao.vl_od_pl_are_esf || refracao.vl_od_pl_are_cil || refracao.vl_od_pl_are_eixo) {
+                let od = " OD:";
+                if (refracao.vl_od_pl_are_esf) {
+                    od += ` ${replaceDot(positiveSymbol(refracao.vl_od_pl_are_esf))}`;
+                }
+                if (refracao.vl_od_pl_are_cil) {
+                    od += ` / ${replaceDot(positiveSymbol(refracao.vl_od_pl_are_cil))}`;
+                }
+                if (refracao.vl_od_pl_are_eixo) {
+                    od += ` x ${refracao.vl_od_pl_are_eixo}°`;
+                }
+                oculosData.push(od);
+            }
+
+            // OE
+            if (refracao.vl_oe_pl_are_esf || refracao.vl_oe_pl_are_cil || refracao.vl_oe_pl_are_eixo) {
+                let oe = " OE:";
+                if (refracao.vl_oe_pl_are_esf) {
+                    oe += ` ${replaceDot(positiveSymbol(refracao.vl_oe_pl_are_esf))}`;
+                }
+                if (refracao.vl_oe_pl_are_cil) {
+                    oe += ` / ${replaceDot(positiveSymbol(refracao.vl_oe_pl_are_cil))}`;
+                }
+                if (refracao.vl_oe_pl_are_eixo) {
+                    oe += ` x ${refracao.vl_oe_pl_are_eixo}°`;
+                }
+                oculosData.push(oe);
+            }
+        }
+
+        // Adicionar observação se houver
+        if (refracao.ds_observacao) {
+            oculosData.push(`\nOBS: ${refracao.ds_observacao}`);
+        }
+
+        // Atualizar o campo se há dados
+        if (oculosData.length > 0) {
+            refracaoTextarea.value = oculosData.join('');
+            refracaoTextarea.dispatchEvent(new Event('input'));
+            console.log('Campo de refração atualizado com dados de óculos');
+        }
+    } catch (error) {
+        console.error("Erro ao atualizar campo de refração inicial:", error);
+    }
+}
+
+// Armazenar dados para atualização posterior
+let dadosParaRefracaoInicial = null;
 
 function preencherDadosFormulario(dados) {
     // Preencher campos de refração
@@ -198,26 +338,29 @@ function preencherDadosFormulario(dados) {
         cirurgiaTextarea.value = dados.cirurgia;
         cirurgiaTextarea.dispatchEvent(new Event('input'));
     }
+
+    // NÃO agendar aqui - será feito após carregamento completo
 }
 
-function atualizarHistoricoConsultas(consultas) {
-    if (!consultas || !consultas.length) return;
+/**
+ * Aguardar carregamento completo da página e depois atualizar refração
+ */
+window.addEventListener('load', () => {
+    console.log('Página completamente carregada, aguardando 5 segundos para atualizar refração...');
     
-    const listaConsultas = document.querySelector('ul.arvore-prontuario');
-    if (!listaConsultas) return;
+    // Aguardar até que os dados estejam carregados E a página esteja pronta
+    const aguardarEAtualizar = () => {
+        if (window.paginaCarregada && dadosParaRefracaoInicial && !window.refracaoAtualizada) {
+            setTimeout(() => {
+                console.log('Executando atualização do campo de refração após 5 segundos...');
+                atualizarCampoRefracaoInicial(dadosParaRefracaoInicial);
+                window.refracaoAtualizada = true;
+            }, 2000);
+        } else if (!window.refracaoAtualizada) {
+            // Se os dados ainda não foram carregados, tentar novamente em 500ms
+            setTimeout(aguardarEAtualizar, 500);
+        }
+    };
     
-    // Limpar placeholder de carregamento se existir
-    listaConsultas.innerHTML = '';
-    
-    consultas.forEach(consulta => {
-        const li = document.createElement('li');
-        li.className = 'consultas-anteriores';
-        li.setAttribute('data-nr-atendimento', consulta.nr_atendimento);
-        li.setAttribute('data-cd-pessoa', consulta.cd_pessoa_fisica);
-        li.textContent = consulta.data;
-        li.onclick = function() {
-            window.saveAndUpdateDate(this);
-        };
-        listaConsultas.appendChild(li);
-    });
-}
+    aguardarEAtualizar();
+});
