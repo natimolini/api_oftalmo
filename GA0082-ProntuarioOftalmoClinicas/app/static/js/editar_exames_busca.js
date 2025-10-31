@@ -618,6 +618,70 @@ class EditarExamesBusca {
         }
     }
 
+    async salvarDados() {
+        const nrAtendimento = this.nrAtendimentoAtual;
+
+        if (!nrAtendimento) {
+            this.exibirMensagem('Número do atendimento não encontrado', 'error');
+            return;
+        }
+
+        try {
+            let successCount = 0;
+            let errorMessages = [];
+
+            const textareaExames = document.getElementById('textarea-exames');
+            const textareaCirurgias = document.getElementById('textarea-cirurgias');
+
+            // Salvar Exames se foi modificado
+            if (textareaExames.value !== this.examesOriginais) {
+                const responseExames = await fetch(`/api/exames/${nrAtendimento}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ds_exames: textareaExames.value.trim() })
+                });
+
+                if (responseExames.ok) {
+                    this.examesOriginais = textareaExames.value;
+                    successCount++;
+                } else {
+                    const error = await responseExames.json();
+                    errorMessages.push(`Exames: ${error.detail}`);
+                }
+            }
+
+            // Salvar Cirurgias se foi modificado
+            if (textareaCirurgias.value !== this.cirurgiasOriginais) {
+                const responseCirurgias = await fetch(`/api/cirurgias/${nrAtendimento}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ds_cirurgias: textareaCirurgias.value.trim() })
+                });
+
+                if (responseCirurgias.ok) {
+                    this.cirurgiasOriginais = textareaCirurgias.value;
+                    successCount++;
+                } else {
+                    const error = await responseCirurgias.json();
+                    errorMessages.push(`Cirurgias: ${error.detail}`);
+                }
+            }
+
+            if (errorMessages.length > 0) {
+                this.exibirMensagem(`Erros: ${errorMessages.join(', ')}`, 'error');
+            } else if (successCount > 0) {
+                this.exibirMensagem('Dados salvos com sucesso!', 'success');
+                document.getElementById('btn-salvar').disabled = true;
+            } else {
+                this.exibirMensagem('Nenhuma alteração foi feita', 'info');
+            }
+
+        } catch (error) {
+            console.error('Erro ao salvar dados:', error);
+            this.exibirMensagem('Erro ao salvar dados. Tente novamente.', 'error');
+        }
+    }
+
     limparFormulario() {
         document.getElementById('busca-nome-input').value = '';
         document.getElementById('busca-nascimento-input').value = '';
