@@ -355,6 +355,14 @@ document.addEventListener("DOMContentLoaded", () => {
         const debouncedUpdate = debounce(atualizarCampoRefracao, 2000); // 2 seconds
         observacaoTextarea.addEventListener('input', debouncedUpdate);
     }
+
+    document.addEventListener('dadosSecundariosCarregados', () => {
+        console.log('Dados secundários carregados, atualizando campo de refração');
+        setTimeout(() => {
+            atualizarCampoRefracao();
+            console.log('Campo de refração atualizado após evento customizado');
+        }, 500);
+    });
 });
 
 document.addEventListener('DOMContentLoaded', function() {

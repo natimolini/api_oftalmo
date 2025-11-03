@@ -48,6 +48,11 @@ async function carregarDadosSecundarios(nrAtendimento, cdPessoaFisica) {
         }
         
         console.log('Carregamento assíncrono concluído');
+        
+        document.dispatchEvent(new CustomEvent('dadosSecundariosCarregados', { 
+            detail: { timestamp: Date.now() } 
+        }));
+        console.log('Evento dadosSecundariosCarregados disparado');
     } catch (error) {
         console.error('Erro ao carregar dados secundários:', error);
         // Ocultar indicador de carregamento mesmo em caso de erro
