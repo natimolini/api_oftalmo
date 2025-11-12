@@ -30,7 +30,8 @@ def update_anamnese(nr_seq_anamnese, ds_anamnese, nm_usuario):
         SET
             ds_anamnese = :ds_anamnese,
             nm_usuario_nrec = :nm_usuario,
-            dt_atualizacao_nrec = SYSDATE
+            dt_atualizacao_nrec = SYSDATE,
+            ie_situacao = 'A'
         WHERE
             nr_sequencia = :nr_seq_anamnese
             AND ROWNUM = 1
@@ -53,6 +54,7 @@ def update_anamnese(nr_seq_anamnese, ds_anamnese, nm_usuario):
         print(f"Ocorreu um erro ao executar o update update_anamnese: {e}")
         return None
 
+
 def insert_anamnese(cd_medico, nr_atendimento, ds_anamnese, nm_usuario):
     query = """
         INSERT INTO oft_anamnese 
@@ -63,7 +65,8 @@ def insert_anamnese(cd_medico, nr_atendimento, ds_anamnese, nm_usuario):
         ds_anamnese,
         dt_anamnese,
         cd_profissional,
-        nr_seq_consulta
+        nr_seq_consulta,
+        ie_situacao
         ) 
         VALUES 
         (
@@ -73,7 +76,8 @@ def insert_anamnese(cd_medico, nr_atendimento, ds_anamnese, nm_usuario):
         :ds_anamnese, 
         SYSDATE, 
         :cd_medico, 
-        (SELECT nr_sequencia FROM oft_consulta WHERE nr_atendimento = :nr_atendimento AND ROWNUM = 1)
+        (SELECT nr_sequencia FROM oft_consulta WHERE nr_atendimento = :nr_atendimento AND ROWNUM = 1),
+        'A'
         )
     """
     params = {
