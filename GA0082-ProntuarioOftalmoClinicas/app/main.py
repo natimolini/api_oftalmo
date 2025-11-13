@@ -2148,6 +2148,10 @@ async def atualizar_exames_atendimento(nr_atendimento: int, request: Request):
         dados = await request.json()
         ds_exames = dados.get("ds_exames", "")
         
+        # ========== INICIALIZAR VARIÁVEL ==========
+        exames_nao_encontrados = []
+        # ========== FIM DA INICIALIZAÇÃO ==========
+        
         # Verificar se já existe um registro de exame
         select_nr_seq_exame = get_exams.select_nr_seq_exame(nr_atendimento)
         
@@ -2182,10 +2186,17 @@ async def atualizar_exames_atendimento(nr_atendimento: int, request: Request):
                     else:
                         exames_nao_encontrados.append(codigo)
             
+            # ========== RETORNAR COM INFORMAÇÃO DE EXAMES NÃO ENCONTRADOS ==========
+            mensagem = "Exames atualizados com sucesso"
+            if exames_nao_encontrados:
+                mensagem += f". Códigos não encontrados: {', '.join(exames_nao_encontrados)}"
+            
             return {
-                "message": "Exames atualizados com sucesso",
-                "nr_atendimento": nr_atendimento
+                "message": mensagem,
+                "nr_atendimento": nr_atendimento,
+                "exames_nao_encontrados": exames_nao_encontrados
             }
+            # ========== FIM DO RETORNO ==========
         else:
             raise HTTPException(
                 status_code=404, 
@@ -2671,8 +2682,7 @@ async def get_evolucao_completa(nr_atendimento: int, request: Request):
              vl_adicao, ds_observacao) = refracao_completa
             
             # Formatar refração dinâmica se houver dados
-            if any([vl_od_pl_ard_esf, vl_od_pl_ard_cil, vl_od_pl_ard_eixo, 
-                    vl_oe_pl_ard_esf, vl_oe_pl_ard_cil, vl_oe_pl_ard_eixo, vl_adicao]):
+            if any([vl_od_pl_ard_esf, vl_od_pl_ard_cil, vl_od_pl_ard_eixo, vl_oe_pl_ard_esf, vl_oe_pl_ard_cil, vl_oe_pl_ard_eixo, vl_adicao, ds_observacao]):
                 partes_refracao = ["Óculos:"]
                 
                 # OD (Olho Direito)
