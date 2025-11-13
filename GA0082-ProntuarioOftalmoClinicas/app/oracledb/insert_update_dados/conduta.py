@@ -29,6 +29,7 @@ def update_conduta(nr_seq_conduta, ds_conduta, nm_usuario):
         oft_conduta
     SET
         ds_conduta = :ds_conduta,
+        ds_observacao = :ds_conduta,
         nm_usuario_nrec = :nm_usuario,
         dt_atualizacao_nrec = SYSDATE
     WHERE
@@ -64,7 +65,7 @@ def insert_conduta(cd_medico, nr_atendimento, ds_conduta, nm_usuario):
         nm_usuario,
         dt_atualizacao,
         ds_conduta,
-        ie_situacao
+        ds_observacao
     )
     VALUES
     (
@@ -75,7 +76,7 @@ def insert_conduta(cd_medico, nr_atendimento, ds_conduta, nm_usuario):
         :nm_usuario,
         SYSDATE,
         :ds_conduta,
-        'A'
+        :ds_conduta
     )
     """
     params = {

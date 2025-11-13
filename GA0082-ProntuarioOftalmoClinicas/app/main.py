@@ -1962,11 +1962,8 @@ async def salvar_receituario(request: Request):
     
     nr_seq_conduta = select_nr_seq_conduta[0][0]
 
-    # Combinar as duas receitas em um único campo
-    conteudo_combinado = conduta.combinar_receitas(ds_observacao, ds_observacao2)
-
+    # Atualizar conduta (já salva em ds_conduta e ds_observacao automaticamente)
     conduta.update_conduta(nr_seq_conduta, ds_conduta, nm_usuario)
-    conduta.update_observacao_conduta(nr_seq_conduta, conteudo_combinado, nm_usuario)
 
     return JSONResponse(content={"status": "success", "mensagem": "Dados salvos com sucesso."}, status_code=200)
 
@@ -2182,6 +2179,8 @@ async def atualizar_exames_atendimento(nr_atendimento: int, request: Request):
                     codigo_verificado = get_exams.verifica_cd_exame(codigo)
                     if codigo_verificado:
                         get_exams.insert_exam_item(nr_seq_exame, codigo, qtd, "SISTEMA")
+                    else:
+                        exames_nao_encontrados.append(codigo)
             
             return {
                 "message": "Exames atualizados com sucesso",
