@@ -1291,6 +1291,78 @@ async def salvar_rascunho_prontuario(
             else:
                 get_lentes_contato.insert_lentes_contato(nr_seq_consulta, nm_usuario, ds_lentes_contato)
 
+            # ========== REPLICAR PARA OFT_ULTRASSONOGRAFIA ==========
+            try:
+                # Truncar para 1000 caracteres (limite da coluna DS_OBSERVACAO)
+                ds_observacao_truncado = ds_lentes_contato[:1000] if ds_lentes_contato else ""
+                
+                # Verificar se já existe registro
+                query_verifica = """
+                    SELECT nr_sequencia 
+                    FROM oft_ultrassonografia 
+                    WHERE nr_seq_consulta = :nr_seq_consulta
+                    AND dt_inativacao IS NULL
+                    AND ie_situacao = 'A'
+                """
+                result_verifica = oraconn.execute_select(query_verifica, {'nr_seq_consulta': nr_seq_consulta})
+                
+                if result_verifica:
+                    # UPDATE
+                    nr_seq_ultrassonografia = result_verifica[0][0]
+                    query_update = """
+                        UPDATE oft_ultrassonografia
+                        SET ds_observacao = :ds_observacao,
+                            nm_usuario_nrec = :nm_usuario,
+                            dt_atualizacao_nrec = SYSDATE,
+                            ie_situacao = 'A'
+                        WHERE nr_sequencia = :nr_seq_ultrassonografia
+                    """
+                    oraconn.execute_update(query_update, {
+                        'ds_observacao': ds_observacao_truncado,
+                        'nm_usuario': nm_usuario,
+                        'nr_seq_ultrassonografia': nr_seq_ultrassonografia
+                    })
+                    logger.info(f"oft_ultrassonografia ATUALIZADO para consulta {nr_seq_consulta}")
+                else:
+                    # INSERT - Gerar nr_sequencia manualmente com MAX + 1
+                    query_max = "SELECT NVL(MAX(nr_sequencia), 0) + 1 FROM oft_ultrassonografia"
+                    result_max = oraconn.execute_select(query_max, {})
+                    novo_nr_sequencia = result_max[0][0] if result_max else 1
+                    
+                    query_insert = """
+                        INSERT INTO oft_ultrassonografia (
+                            nr_sequencia,
+                            nr_seq_consulta,
+                            ds_observacao,
+                            nm_usuario,
+                            dt_atualizacao,
+                            ie_situacao,
+                            dt_registro,
+                            cd_profissional
+                        ) VALUES (
+                            :nr_sequencia,
+                            :nr_seq_consulta,
+                            :ds_observacao,
+                            :nm_usuario,
+                            SYSDATE,
+                            'A',
+                            SYSDATE,
+                            :cd_medico
+                        )
+                    """
+                    oraconn.execute_insert(query_insert, {
+                        'nr_sequencia': novo_nr_sequencia,
+                        'nr_seq_consulta': nr_seq_consulta,
+                        'ds_observacao': ds_observacao_truncado,
+                        'nm_usuario': nm_usuario,
+                        'cd_medico': cd_medico
+                    })
+                    logger.info(f"oft_ultrassonografia INSERIDO (nr_seq={novo_nr_sequencia}) para consulta {nr_seq_consulta}")
+            except Exception as e_ultra:
+                # Não quebrar o salvamento principal se falhar
+                logger.error(f"Erro ao replicar para oft_ultrassonografia: {str(e_ultra)}")
+            # ========== FIM DA REPLICAÇÃO ==========
+
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao salvar os dados lentes: {str(e)}")   
 
@@ -1670,6 +1742,7 @@ async def novo_pacote(descricao: str, codigos :str, request: Request):
         """
 
         resultado = await conn.fetchrow(query, descricao)
+
         cd_pacote = resultado['cd_pacote']
         
         lista_codigos = codigos.split(',')
