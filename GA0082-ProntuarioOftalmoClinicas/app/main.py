@@ -37,6 +37,7 @@ from app.auth import authenticate_user, get_db_connection
 from app.oracledb.insert_update_dados import cirurgia
 from app.oracledb.get_dados import get_cirurgias
 from app.postgresql import prontuario_especial
+from app.oracledb.oracle_connection import OracleConnection
 
 
 logging.basicConfig(level=logging.DEBUG, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -1109,8 +1110,86 @@ async def salvar_rascunho_prontuario(
                 nr_seq_exame = select_nr_seq_exame[0][0]
                 
                 # Atualizar diretamente o campo ds_solicitacao com o texto do textarea
-                # Isso preserva qualquer edição manual feita pelo usuário
                 get_exams.update_exam(nr_seq_exame, ds_exames, nm_usuario)
+                
+                # ========== NOVA FUNCIONALIDADE: Replicar para oft_exame_externo ==========
+                try:
+                    # Truncar para 255 caracteres
+                    ds_observacao_truncado = ds_exames[:255] if ds_exames else ""
+                    
+                    # Buscar nr_seq_consulta
+                    query_consulta = """
+                        SELECT nr_sequencia 
+                        FROM oft_consulta 
+                        WHERE nr_atendimento = :nr_atendimento 
+                        AND ROWNUM = 1
+                    """
+                    result_consulta = oraconn.execute_select(query_consulta, {'nr_atendimento': nr_atendimento})
+                    
+                    if result_consulta:
+                        nr_seq_consulta = result_consulta[0][0]
+                        
+                        # Verificar se já existe registro ativo
+                        query_verifica = """
+                            SELECT nr_sequencia 
+                            FROM oft_exame_externo 
+                            WHERE nr_seq_consulta = :nr_seq_consulta
+                            AND ie_situacao = 'A'
+                            AND dt_inativacao IS NULL
+                            AND ROWNUM = 1
+                        """
+                        result_verifica = oraconn.execute_select(query_verifica, {'nr_seq_consulta': nr_seq_consulta})
+                        
+                        if result_verifica:
+                            # UPDATE
+                            nr_seq_exame_externo = result_verifica[0][0]
+                            query_update = """
+                                UPDATE oft_exame_externo
+                                SET ds_observacao = :ds_observacao,
+                                    nm_usuario_nrec = :nm_usuario,
+                                    dt_atualizacao_nrec = SYSDATE,
+                                    ie_situacao = 'A'
+                                WHERE nr_sequencia = :nr_seq_exame_externo
+                            """
+                            oraconn.execute_update(query_update, {
+                                'ds_observacao': ds_observacao_truncado,
+                                'nm_usuario': nm_usuario,
+                                'nr_seq_exame_externo': nr_seq_exame_externo
+                            })
+                            logger.info(f"oft_exame_externo ATUALIZADO para consulta {nr_seq_consulta}")
+                        else:
+                            # INSERT
+                            query_insert = """
+                                BEGIN
+                                    INSERT INTO oft_exame_externo (
+                                        nr_sequencia,
+                                        nr_seq_consulta,
+                                        ds_observacao,
+                                        nm_usuario,
+                                        dt_atualizacao,
+                                        ie_situacao
+                                    ) VALUES (
+                                        oft_exame_externo_seq.NEXTVAL,
+                                        :nr_seq_consulta,
+                                        :ds_observacao,
+                                        :nm_usuario,
+                                        SYSDATE,
+                                        'A'
+                                    );
+                                    COMMIT;
+                                END;
+                            """
+                            params = {
+                                'nr_seq_consulta': nr_seq_consulta,
+                                'ds_observacao': ds_observacao_truncado,
+                                'nm_usuario': nm_usuario
+                            }
+                            oraconn.execute_insert(query_insert, params)
+                            logger.info(f"oft_exame_externo INSERIDO para consulta {nr_seq_consulta}")
+                except Exception as e_ext:
+                    # Não quebrar o salvamento principal se falhar
+                    logger.error(f"Erro ao replicar para oft_exame_externo: {str(e_ext)}")
+                # ========== FIM DA NOVA FUNCIONALIDADE ==========
                 
                 # Sincronizar os itens do pedido com o texto
                 get_exams.deletar_exames_anteriores(nr_seq_exame)
@@ -1135,6 +1214,56 @@ async def salvar_rascunho_prontuario(
                     # Atualizar diretamente o campo ds_solicitacao com o texto do textarea
                     get_exams.update_exam(nr_seq_exame, ds_exames, nm_usuario)
                     
+                    # ========== NOVA FUNCIONALIDADE: Replicar para oft_exame_externo ==========
+                    try:
+                        # Truncar para 255 caracteres
+                        ds_observacao_truncado = ds_exames[:255] if ds_exames else ""
+                        
+                        # Buscar nr_seq_consulta
+                        query_consulta = """
+                            SELECT nr_sequencia 
+                            FROM oft_consulta 
+                            WHERE nr_atendimento = :nr_atendimento 
+                            AND ROWNUM = 1
+                        """
+                        result_consulta = oraconn.execute_select(query_consulta, {'nr_atendimento': nr_atendimento})
+                        
+                        if result_consulta:
+                            nr_seq_consulta = result_consulta[0][0]
+                            
+                            # INSERT direto (pois é novo pedido)
+                            query_insert = """
+                                BEGIN
+                                    INSERT INTO oft_exame_externo (
+                                        nr_sequencia,
+                                        nr_seq_consulta,
+                                        ds_observacao,
+                                        nm_usuario,
+                                        dt_atualizacao,
+                                        ie_situacao
+                                    ) VALUES (
+                                        oft_exame_externo_seq.NEXTVAL,
+                                        :nr_seq_consulta,
+                                        :ds_observacao,
+                                        :nm_usuario,
+                                        SYSDATE,
+                                        'A'
+                                    );
+                                    COMMIT;
+                                END;
+                            """
+                            params = {
+                                'nr_seq_consulta': nr_seq_consulta,
+                                'ds_observacao': ds_observacao_truncado,
+                                'nm_usuario': nm_usuario
+                            }
+                            oraconn.execute_insert(query_insert, params)
+                            logger.info(f"oft_exame_externo INSERIDO para novo pedido - consulta {nr_seq_consulta}")
+                    except Exception as e_ext:
+                        # Não quebrar o salvamento principal se falhar
+                        logger.error(f"Erro ao replicar para oft_exame_externo (novo): {str(e_ext)}")
+                    # ========== FIM DA NOVA FUNCIONALIDADE ==========
+                    
                     # Inserir os códigos extraídos do texto
                     if codigosExame:
                         for codigo, qtd in zip(codigosExame, qtdExame):
@@ -1146,7 +1275,8 @@ async def salvar_rascunho_prontuario(
     
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao salvar os dados dos exames: {str(e)}")
-
+    
+    
     #Lente de Contato
     try:
         if ds_lentes_contato:
