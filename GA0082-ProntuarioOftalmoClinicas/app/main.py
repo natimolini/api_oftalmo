@@ -1039,22 +1039,33 @@ async def salvar_rascunho_prontuario(
     try:
         if ds_diagnostico:
             print(f"Processing diagnoses string: {ds_diagnostico}")
-            diagnoses = ds_diagnostico.split('\n')
-            print(f"Split diagnoses: {diagnoses}")
             
-            for diagnosis in diagnoses:
-                print(f"Processing diagnosis: {diagnosis}")
-                # Agora simplesmente inserimos o diagnóstico completo
-                if diagnosis.strip():  # Verifica se não está vazio
-                    print("Inserting diagnosis")
-                    result = diagnostico.insert_diagnostico(
-                        cd_medico, 
-                        nr_atendimento, 
-                        diagnosis.strip(), 
-                        nm_usuario
-                    )
-                    print(f"Insert result: {result}")
-                    time.sleep(0.5)
+            # Verificar se já existe diagnóstico para este atendimento
+            diagnostico_existe = diagnostico.verificar_diagnostico_existe(nr_atendimento)
+            
+            if diagnostico_existe:
+                print(f"[INFO] Diagnóstico já existe, fazendo UPDATE")
+                # Atualizar nas duas tabelas
+                diagnostico.update_diagnostico_medico(nr_atendimento, ds_diagnostico, nm_usuario)
+                diagnostico.update_diagnostico_oft(nr_atendimento, ds_diagnostico, nm_usuario)
+            else:
+                print(f"[INFO] Diagnóstico não existe, fazendo INSERT")
+                # Inserir novo diagnóstico
+                diagnoses = ds_diagnostico.split('\n')
+                print(f"Split diagnoses: {diagnoses}")
+                
+                for diagnosis in diagnoses:
+                    print(f"Processing diagnosis: {diagnosis}")
+                    if diagnosis.strip():
+                        print("Inserting diagnosis")
+                        result = diagnostico.insert_diagnostico(
+                            cd_medico, 
+                            nr_atendimento, 
+                            diagnosis.strip(), 
+                            nm_usuario
+                        )
+                        print(f"Insert result: {result}")
+                        time.sleep(0.5)
     except Exception as e:
         print(f'Erro diagnostico: {str(e)}')
         return JSONResponse(
@@ -1229,9 +1240,9 @@ async def gerar_pdf_oculos(request: Request):
             vl_od_pl_ard_esf = valores.get('vl_od_pl_are_esf')
             vl_od_pl_ard_cil = valores.get('vl_od_pl_are_cil')
             vl_od_pl_ard_eixo = valores.get('vl_od_pl_are_eixo')
-            vl_oe_pl_ard_esf = valores.get('vl_oe_pl_are_esf')
-            vl_oe_pl_ard_cil = valores.get('vl_oe_pl_are_cil')
-            vl_oe_pl_ard_eixo = valores.get('vl_oe_pl_are_eixo')
+            vl_oe_pl_ard_esf = valores.get('vl_oe_pl_ard_esf')
+            vl_oe_pl_ard_cil = valores.get('vl_oe_pl_ard_cil')
+            vl_oe_pl_ard_eixo = valores.get('vl_oe_pl_ard_eixo')
         else:
             vl_od_pl_ard_esf = valores.get('vl_od_pl_ard_esf')
             vl_od_pl_ard_cil = valores.get('vl_od_pl_ard_cil')
