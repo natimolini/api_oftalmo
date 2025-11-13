@@ -19,7 +19,8 @@ def insert_conduta(cd_medico, nr_atendimento, ds_conduta):
         nm_usuario,
         dt_atualizacao,
         ds_conduta,
-        dt_liberacao
+        dt_liberacao,
+        ie_situacao
     )
     VALUES
     (
@@ -30,7 +31,8 @@ def insert_conduta(cd_medico, nr_atendimento, ds_conduta):
         'ghr.tech',
         SYSDATE,
         :ds_conduta,
-        SYSDATE
+        SYSDATE,
+        'A'
     )
     """
     params = {

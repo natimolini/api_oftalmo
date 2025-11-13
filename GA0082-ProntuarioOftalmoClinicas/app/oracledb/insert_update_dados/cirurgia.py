@@ -41,7 +41,8 @@ def update_cirurgia_observacao(nr_seq_conduta, ds_observacao, nm_usuario):
     SET 
         DS_INF_PRE_CIRURGICA = :ds_observacao,
         nm_usuario_nrec = :nm_usuario,
-        dt_atualizacao_nrec = SYSDATE
+        dt_atualizacao_nrec = SYSDATE,
+        ie_situacao = 'A'
     WHERE nr_sequencia = :nr_seq_conduta
     """
     params = {
@@ -59,7 +60,9 @@ def update_cirurgia_observacao_por_atendimento(nr_atendimento, ds_observacao):
     """Atualiza o campo de cirurgia na tabela oft_conduta pelo nr_atendimento"""
     query = """
     UPDATE oft_conduta
-    SET DS_INF_PRE_CIRURGICA = :ds_observacao
+    SET 
+        DS_INF_PRE_CIRURGICA = :ds_observacao,
+        ie_situacao = 'A'
     WHERE nr_seq_consulta = (
         SELECT nr_sequencia 
         FROM oft_consulta 
@@ -92,7 +95,8 @@ def insert_cirurgia(nr_atendimento, ds_observacao, nm_usuario):
             nr_sequencia,
             nm_usuario,
             dt_atualizacao,
-            DS_INF_PRE_CIRURGICA
+            DS_INF_PRE_CIRURGICA,
+            ie_situacao
         )
         VALUES
         (
@@ -102,7 +106,8 @@ def insert_cirurgia(nr_atendimento, ds_observacao, nm_usuario):
             oft_conduta_seq.NEXTVAL,
             :nm_usuario,
             SYSDATE,
-            :ds_observacao
+            :ds_observacao,
+            'A'
         )
         """
         params = {

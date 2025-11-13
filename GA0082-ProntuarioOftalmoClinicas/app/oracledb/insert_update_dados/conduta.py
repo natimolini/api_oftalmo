@@ -63,7 +63,8 @@ def insert_conduta(cd_medico, nr_atendimento, ds_conduta, nm_usuario):
         nr_sequencia,
         nm_usuario,
         dt_atualizacao,
-        ds_conduta
+        ds_conduta,
+        ie_situacao
     )
     VALUES
     (
@@ -73,7 +74,8 @@ def insert_conduta(cd_medico, nr_atendimento, ds_conduta, nm_usuario):
         oft_conduta_seq.NEXTVAL,
         :nm_usuario,
         SYSDATE,
-        :ds_conduta
+        :ds_conduta,
+        'A'
     )
     """
     params = {
