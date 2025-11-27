@@ -301,29 +301,41 @@ class EditarExamesBusca {
             atendimentos.forEach(atendimento => {
                 const item = document.createElement('div');
                 item.className = 'atendimento-item';
-                const statusClass = atendimento.status === 'Atendido' ? 'status-atendido' : 'status-aguardando';
-                
+
+                // Verifica se o atendimento está lançado
+                const oftalmologiaGerada = !!atendimento.nr_atendimento;
+
+                // Ícone e tooltip
+                const statusIcon = document.createElement('span');
+                statusIcon.className = 'atendimento-status-icon';
+                statusIcon.style.marginRight = '8px';
+                if (oftalmologiaGerada) {
+                    statusIcon.innerHTML = '<img src="/static/img/status-consulta/aceitar1.png" title="Oftalmologia Gerada" style="width:20px;">';
+                } else {
+                    statusIcon.innerHTML = '<img src="/static/img/status-consulta/sinal-de-parada.png" title="Oftalmologia não gerada" style="width:20px;">';
+                }
+
+                // Monta o restante do item
                 item.innerHTML = `
                     <div class="atendimento-info">
                         <div class="atendimento-data">${atendimento.data}</div>
                         <div class="atendimento-medico">Dr(a). ${atendimento.medico}</div>
                     </div>
-                    <div class="atendimento-status ${statusClass}">
+                    <div class="atendimento-status ${atendimento.status === 'Atendido' ? 'status-atendido' : 'status-aguardando'}">
                         ${atendimento.status}
                     </div>
                     <div class="atendimento-acoes">
-                        <button class="btn-editar-exam-cir" 
-                                data-atendimento="${atendimento.nr_atendimento}">
+                        <button class="btn-editar-exam-cir" data-atendimento="${atendimento.nr_atendimento}">
                             Editar Exam/Cir
                         </button>
-                        <button class="btn-abrir-prontuario" 
-                                data-atendimento="${atendimento.nr_atendimento}"
-                                data-pessoa="${cdPessoa}">
-                            Prontuário
+                        <button class="btn-abrir-prontuario" data-atendimento="${atendimento.nr_atendimento}">
+                            Abrir Prontuário
                         </button>
                     </div>
                 `;
-                
+                // Adiciona o ícone antes das informações
+                item.querySelector('.atendimento-info').prepend(statusIcon);
+
                 lista.appendChild(item);
             });
 

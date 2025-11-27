@@ -330,9 +330,22 @@ class BuscaAvancada {
             atendimentos.forEach(atendimento => {
                 const item = document.createElement('div');
                 item.className = 'atendimento-item';
-                
+
+                // Verifica se o atendimento está lançado
+                const oftalmologiaGerada = !!atendimento.nr_atendimento;
+
+                // Ícone e tooltip
+                const statusIcon = document.createElement('span');
+                statusIcon.className = 'atendimento-status-icon';
+                statusIcon.style.marginRight = '8px';
+                if (oftalmologiaGerada) {
+                    statusIcon.innerHTML = '<img src="/static/img/status-consulta/aceitar1.png" title="Oftalmologia Gerada" style="width:20px;">';
+                } else {
+                    statusIcon.innerHTML = '<img src="/static/img/status-consulta/sinal-de-parada.png" title="Oftalmologia não gerada" style="width:20px;">';
+                }
+
                 const statusClass = atendimento.status === 'Atendido' ? 'status-atendido' : 'status-aguardando';
-                
+
                 item.innerHTML = `
                     <div class="atendimento-info">
                         <div class="atendimento-data">${atendimento.data}</div>
@@ -342,7 +355,10 @@ class BuscaAvancada {
                         ${atendimento.status}
                     </div>
                 `;
-                
+
+                // Adiciona o ícone antes das informações
+                item.querySelector('.atendimento-info').prepend(statusIcon);
+
                 item.addEventListener('click', () => {
                     this.abrirProntuario(atendimento.nr_atendimento, cdPessoa);
                     this.fecharPopupAtendimentos();

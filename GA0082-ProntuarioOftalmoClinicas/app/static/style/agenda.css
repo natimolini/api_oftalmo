@@ -501,3 +501,12 @@ header {
 #novaTabela tbody tr:hover {
     background-color: #e6f0fa !important;
 }
+
+.atendimento-status-icon img {
+    vertical-align: middle;
+    cursor: pointer;
+    transition: filter 0.2s;
+}
+.atendimento-status-icon img[title="Oftalmologia não gerada"] {
+    filter: grayscale(60%) brightness(1.2);
+}
