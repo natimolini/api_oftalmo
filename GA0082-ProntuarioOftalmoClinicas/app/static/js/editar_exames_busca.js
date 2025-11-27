@@ -223,14 +223,7 @@ class EditarExamesBusca {
                     </div>
                 </div>
                 <div class="busca-item-acoes">
-                    ${paciente.ultimo_atendimento ? 
-                        `<button class="busca-item-btn btn-prontuario" 
-                                data-atendimento="${paciente.ultimo_atendimento}"
-                                data-pessoa="${paciente.cd_pessoa_fisica}">
-                            Abrir Prontuário
-                        </button>` : 
-                        '<span style="color: #999; font-size: 0.9em;">Sem atendimento</span>'
-                    }
+                    <!-- Remover o botão Abrir Prontuário e o texto Sem atendimento -->
                     <button class="busca-item-btn btn-atendimentos" 
                             data-pessoa="${paciente.cd_pessoa_fisica}"
                             data-nome="${paciente.nm_pessoa_fisica}">
