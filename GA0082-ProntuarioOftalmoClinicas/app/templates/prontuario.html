@@ -131,6 +131,12 @@
                 <label for="Medico">Médico:</label>
                 <p class="nome-medico">{{ nm_guerra }}</p>
             </div>
+
+            <!-- Sempre exibir a data, mesmo que vazia -->
+            <div class="data-atendimento">
+                <label for="DataAgenda">Data:</label>
+                <span id="data-agenda-display">{{ data_agenda if data_agenda else 'Carregando...' }}</span>
+            </div>
     
             <div class="paciente">
                 <label for="search-input">Paciente: </label>
@@ -493,5 +499,29 @@
 <script>
     window.imprimirSecaoAtual = imprimirSecaoAtual;
 </script>
+<script>
+        // Fallback: se a data não veio do servidor, buscar via API
+        document.addEventListener('DOMContentLoaded', async () => {
+            const dataDisplay = document.getElementById('data-agenda-display');
+            const dataAtual = dataDisplay.textContent.trim();
+            
+            if (!dataAtual || dataAtual === 'Carregando...') {
+                const nrAtendimento = document.getElementById('nr_atendimento').textContent.trim();
+                
+                if (nrAtendimento) {
+                    try {
+                        const response = await fetch(`/api/data-atendimento/${nrAtendimento}`);
+                        if (response.ok) {
+                            const data = await response.json();
+                            dataDisplay.textContent = data.data_formatada || 'Não disponível';
+                        }
+                    } catch (error) {
+                        console.error('Erro ao buscar data do atendimento:', error);
+                        dataDisplay.textContent = 'Não disponível';
+                    }
+                }
+            }
+        });
+    </script>
 </body>
 </html>

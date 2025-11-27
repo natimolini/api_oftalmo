@@ -486,6 +486,18 @@ async def exibir_prontuario(nr_atendimento: int, request: Request):
     cd_pessoa_fisica = request.query_params.get('cd_pessoa_fisica')
     data_agenda = request.query_params.get('data_agenda')
 
+    # Buscar a data do atendimento do banco se não vier na URL
+    if not data_agenda:
+        from app.oracledb.get_dados.get_agenda import oraconn
+        query = """
+            SELECT TO_CHAR(ac.dt_agenda, 'YYYY-MM-DD') as data_agenda
+            FROM agenda_consulta ac
+            WHERE ac.nr_atendimento = :nr_atendimento
+        """
+        result = oraconn.execute_select(query, {'nr_atendimento': nr_atendimento})
+        if result and result[0][0]:
+            data_agenda = result[0][0]
+
     formatted_date = ""
     if data_agenda:
         try:
@@ -520,7 +532,7 @@ async def exibir_prontuario(nr_atendimento: int, request: Request):
         "request": request,
         "cd_medico": cd_medico,
         "nm_guerra": nm_guerra,
-        "data_agenda": formatted_date,
+        "data_agenda": formatted_date,  # Sempre terá um valor agora
         "nm_usuario": nm_usuario,
         "cd_pessoa_fisica": cd_pessoa_fisica,
         "nr_seq_consulta": nr_seq_consulta,
@@ -1697,7 +1709,7 @@ async def gerar_pdf_resumo(request: Request):
 
         try:
             html_pdf = impressao_dados_resumo.retornar_html_resumo(nm_paciente, idade_paciente, profissao, convenio, sexo, cpf, nascimento, consultas)
-            
+
             return HTMLResponse(content=html_pdf, status_code=200)
         except Exception as e:
             print(f'Erro ao tentar gerar arquivo PDF: {e}')
@@ -2879,3 +2891,36 @@ async def get_evolucao_completa(nr_atendimento: int, request: Request):
             detail=f"Erro ao buscar dados de evolução: {str(e)}"
         )
 
+@app.get("/api/data-atendimento/{nr_atendimento}")
+async def get_data_atendimento(nr_atendimento: int, request: Request):
+    """
+    Retorna a data de um atendimento específico
+    """
+    try:
+        cd_medico = request.session.get("cd_pessoa_fisica")
+        if not cd_medico:
+            raise HTTPException(status_code=401, detail="Usuário não autenticado")
+        
+        from app.oracledb.get_dados.get_agenda import oraconn
+        
+        query = """
+            SELECT TO_CHAR(ac.dt_agenda, 'DD/MM/YYYY') as data_formatada
+            FROM agenda_consulta ac
+            WHERE ac.nr_atendimento = :nr_atendimento
+        """
+        
+        result = oraconn.execute_select(query, {'nr_atendimento': nr_atendimento})
+        
+        if result and result[0][0]:
+            return JSONResponse(content={
+                "data_formatada": result[0][0]
+            })
+        else:
+            return JSONResponse(content={
+                "data_formatada": None,
+                "message": "Data não encontrada"
+            })
+            
+    except Exception as e:
+        logger.error(f"Erro ao buscar data do atendimento: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
